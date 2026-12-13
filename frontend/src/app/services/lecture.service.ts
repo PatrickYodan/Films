@@ -18,4 +18,10 @@ export class LectureService {
 		const params = new HttpParams().set('qualite', qualite);
 		return this.http.post<Lecture>(`${this.url}/${encodeURIComponent(slug)}`, null, { params });
 	}
+
+	/** Ouvre la lecture d'un épisode de série (403 si l'épisode demande un pass, 404 s'il n'est pas lisible). */
+	ouvrirEpisode(slug: string, episodeId: number, qualite: Qualite): Observable<Lecture> {
+		const params = new HttpParams().set('qualite', qualite);
+		return this.http.post<Lecture>(`${this.url}/${encodeURIComponent(slug)}/episode/${episodeId}`, null, { params });
+	}
 }

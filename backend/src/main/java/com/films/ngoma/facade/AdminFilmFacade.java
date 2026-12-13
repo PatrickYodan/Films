@@ -20,9 +20,7 @@ import com.films.ngoma.repository.GenreRepository;
 import com.films.ngoma.repository.PaysRepository;
 import com.films.ngoma.repository.PersonneRepository;
 import com.films.ngoma.service.StockageService;
-import com.films.ngoma.utils.ImageUtils;
 import com.films.ngoma.utils.SlugUtils;
-import com.films.ngoma.utils.SousTitreUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -33,14 +31,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.BufferedInputStream;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,8 +50,7 @@ import java.util.stream.IntStream;
 public class AdminFilmFacade {
 
 	/** Taille maximale d'une affiche ou d'un bandeau : 5 Mo. */
-	public static final long TAILLE_MAX_IMAGE = 5L * 1024 * 1024;
-	private static final SecureRandom ALEA = new SecureRandom();
+	public static final long TAILLE_MAX_IMAGE = StockageMedias.TAILLE_MAX_IMAGE;
 
 	private final FilmRepository filmRepository;
 	private final GenreRepository genreRepository;
@@ -66,7 +58,7 @@ public class AdminFilmFacade {
 	private final PersonneRepository personneRepository;
 	private final StockageService stockageService;
 	private final TransactionTemplate transaction;
-	private final DataSize tailleMaxVideo;
+	private final StockageMedias medias;
 
 	public AdminFilmFacade(FilmRepository filmRepository, GenreRepository genreRepository, PaysRepository paysRepository,
 						   PersonneRepository personneRepository, StockageService stockageService,
@@ -78,7 +70,7 @@ public class AdminFilmFacade {
 		this.personneRepository = personneRepository;
 		this.stockageService = stockageService;
 		this.transaction = new TransactionTemplate(transactionManager);
-		this.tailleMaxVideo = tailleMaxVideo;
+		this.medias = new StockageMedias(stockageService, tailleMaxVideo);
 	}
 
 	/**
@@ -120,23 +112,28 @@ public class AdminFilmFacade {
 	}
 
 	/**
-	 * Supprime le film et ses images. Distribution, vidéos, sous-titres, favoris et visionnages
+	 * Supprime le film et ses fichiers. Distribution, saisons, épisodes, vidéos, sous-titres, favoris et visionnages
 	 * sont supprimés en cascade ; les personnes restent (partagées entre les films).
 	 */
 	@Transactional
 	public void supprimer(Long id) {
 		Film film = charger(id);
-		String affiche = film.getAfficheUrl();
-		String bandeau = film.getBandeauUrl();
-		List<String> videos = film.getVideos().stream().map(v -> v.getCheminHls()).toList();
-		List<String> sousTitres = film.getSousTitres().stream().map(s -> s.getFichierVttUrl()).toList();
+		// Fichiers à effacer du stockage après la suppression : images, vidéos et sous-titres du film,
+		// et pour une série ceux de chaque épisode (avec sa vignette).
+		List<String> fichiers = new ArrayList<>();
+		fichiers.add(film.getAfficheUrl());
+		fichiers.add(film.getBandeauUrl());
+		film.getVideos().forEach(v -> fichiers.add(v.getCheminHls()));
+		film.getSousTitres().forEach(s -> fichiers.add(s.getFichierVttUrl()));
+		film.getSaisons().stream().flatMap(s -> s.getEpisodes().stream()).forEach(e -> {
+			fichiers.add(e.getVignetteUrl());
+			e.getVideos().forEach(v -> fichiers.add(v.getCheminHls()));
+			e.getSousTitres().forEach(s -> fichiers.add(s.getFichierVttUrl()));
+		});
 		filmRepository.delete(film);
 		filmRepository.flush();
-		stockageService.supprimer(affiche);
-		stockageService.supprimer(bandeau);
 		// Seuls les fichiers envoyés sur notre stockage sont supprimés (les liens externes sont ignorés).
-		videos.forEach(stockageService::supprimer);
-		sousTitres.forEach(stockageService::supprimer);
+		fichiers.stream().filter(Objects::nonNull).forEach(stockageService::supprimer);
 	}
 
 	@Transactional
@@ -212,33 +209,9 @@ public class AdminFilmFacade {
 	 * Solution de développement et de test : en production, l'envoi se fera vers un service vidéo (Bunny, Cloudflare…).
 	 */
 	public FilmAdminDetailDto envoyerVideo(Long id, Qualite qualite, InputStream flux, Long tailleAnnoncee) {
-		long tailleMax = tailleMaxVideo.toBytes();
-		if (tailleAnnoncee != null && tailleAnnoncee > tailleMax) {
-			throw FilmException.videoTropVolumineuse(tailleMaxVideo.toString());
-		}
+		medias.verifierTailleVideo(tailleAnnoncee);
 		String slug = transaction.execute(statut -> charger(id).getSlug());
-
-		BufferedInputStream entree = new BufferedInputStream(flux);
-		try {
-			entree.mark(16);
-			byte[] entete = entree.readNBytes(12);
-			entree.reset();
-			if (!estMp4(entete)) {
-				throw FilmException.videoInvalide();
-			}
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
-		}
-
-		byte[] alea = new byte[4];
-		ALEA.nextBytes(alea);
-		String nom = qualite.name().toLowerCase(Locale.ROOT).replace('_', '-') + "-" + HexFormat.of().formatHex(alea) + ".mp4";
-		StockageService.FichierStocke fichier;
-		try {
-			fichier = stockageService.enregistrerFlux("films/" + slug + "/videos", nom, entree, tailleMax, "video/mp4");
-		} catch (StockageService.TailleMaximaleDepassee e) {
-			throw FilmException.videoTropVolumineuse(tailleMaxVideo.toString());
-		}
+		StockageService.FichierStocke fichier = medias.stockerVideo("films/" + slug + "/videos", qualite, flux);
 
 		String[] ancienne = new String[1];
 		try {
@@ -261,7 +234,7 @@ public class AdminFilmFacade {
 
 	/** Signature MP4 / MOV : la boîte « ftyp » aux octets 4 à 8. */
 	static boolean estMp4(byte[] entete) {
-		return entete.length >= 8 && "ftyp".equals(new String(entete, 4, 4, StandardCharsets.US_ASCII));
+		return StockageMedias.estMp4(entete);
 	}
 
 	@Transactional
@@ -279,8 +252,7 @@ public class AdminFilmFacade {
 	}
 
 	/** Taille maximale d'un fichier de sous-titres (un film entier pèse généralement moins de 200 Ko). */
-	public static final long TAILLE_MAX_SOUS_TITRE = 1024L * 1024;
-	private static final java.util.regex.Pattern LANGUE = java.util.regex.Pattern.compile("^[a-z]{2,3}(-[a-z]{2})?$");
+	public static final long TAILLE_MAX_SOUS_TITRE = StockageMedias.TAILLE_MAX_SOUS_TITRE;
 
 	/**
 	 * Envoi d'un fichier de sous-titres (.vtt, ou .srt converti en WebVTT) pour une langue.
@@ -288,24 +260,12 @@ public class AdminFilmFacade {
 	 */
 	@Transactional
 	public FilmAdminDetailDto envoyerSousTitre(Long id, String langue, String libelle, MultipartFile fichier) {
-		String code = langue == null ? "" : langue.trim().toLowerCase(Locale.ROOT);
-		if (!LANGUE.matcher(code).matches() || libelle == null || libelle.isBlank() || libelle.length() > 50
-				|| fichier == null || fichier.isEmpty() || fichier.getSize() > TAILLE_MAX_SOUS_TITRE) {
-			throw FilmException.sousTitreInvalide();
-		}
-		String vtt;
-		try {
-			vtt = SousTitreUtils.versWebVtt(fichier.getBytes());
-		} catch (IOException | IllegalArgumentException e) {
-			throw FilmException.sousTitreInvalide();
-		}
+		String code = StockageMedias.verifierSousTitre(langue, libelle, fichier);
+		String vtt = StockageMedias.convertirSousTitre(fichier);
 		Film film = charger(id);
 		String ancien = film.getSousTitres().stream().filter(s -> s.getLangue().equals(code)).findFirst()
 				.map(s -> s.getFichierVttUrl()).orElse(null);
-		byte[] alea = new byte[4];
-		ALEA.nextBytes(alea);
-		String url = stockageService.enregistrer("films/" + film.getSlug() + "/sous-titres",
-				code + "-" + HexFormat.of().formatHex(alea) + ".vtt", vtt.getBytes(StandardCharsets.UTF_8), "text/vtt");
+		String url = medias.stockerSousTitre("films/" + film.getSlug() + "/sous-titres", code, vtt);
 		try {
 			film.definirSousTitre(code, libelle.trim(), url);
 			FilmAdminDetailDto resultat = enregistrer(film);
@@ -346,26 +306,7 @@ public class AdminFilmFacade {
 				.orElseGet(() -> personneRepository.save(new Personne(normalise)));
 	}
 
-	/**
-	 * Vérifie l'image (signature + taille) puis la stocke sous un nom unique, pour éviter les caches périmés.
-	 */
 	private String stockerImage(Film film, String prefixe, MultipartFile fichier) {
-		if (fichier == null || fichier.isEmpty() || fichier.getSize() > TAILLE_MAX_IMAGE) {
-			throw FilmException.imageInvalide();
-		}
-		byte[] contenu;
-		try {
-			contenu = fichier.getBytes();
-		} catch (IOException e) {
-			throw FilmException.imageInvalide();
-		}
-		String type = ImageUtils.detecterType(contenu);
-		if (type == null) {
-			throw FilmException.imageInvalide();
-		}
-		byte[] alea = new byte[4];
-		ALEA.nextBytes(alea);
-		String nom = prefixe + "-" + HexFormat.of().formatHex(alea) + "." + ImageUtils.extension(type);
-		return stockageService.enregistrer("films/" + film.getSlug(), nom, contenu, type);
+		return medias.stockerImage("films/" + film.getSlug(), prefixe, fichier);
 	}
 }

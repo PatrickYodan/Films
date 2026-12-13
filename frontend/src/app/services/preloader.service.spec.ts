@@ -55,4 +55,29 @@ describe('PreloaderService', () => {
 		await vi.advanceTimersByTimeAsync(DUREE_MIN_MS + 2000);
 		expect(document.getElementById('ngoma-preloader')).toBeNull();
 	});
+
+	it('confie le rythme et la sortie aux animations GSAP quand elles sont chargées', async () => {
+		let finirAnimation!: () => void;
+		const terminer = vi.fn((debutSortie: () => void) => {
+			debutSortie();
+			return new Promise<void>((fin) => (finirAnimation = fin));
+		});
+		(window as unknown as { ngomaPreloader?: unknown }).ngomaPreloader = { terminer };
+		try {
+			TestBed.inject(PreloaderService).masquer();
+			// Pas de durée minimale : la timeline GSAP règle le rythme ; seules les polices sont attendues
+			await vi.advanceTimersByTimeAsync(1300);
+
+			expect(terminer).toHaveBeenCalledTimes(1);
+			expect(preloader.classList.contains('ngp-termine')).toBe(false);
+			expect(document.documentElement.classList.contains('ngoma-chargement')).toBe(false);
+			expect(document.getElementById('ngoma-preloader')).not.toBeNull();
+
+			finirAnimation();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(document.getElementById('ngoma-preloader')).toBeNull();
+		} finally {
+			delete (window as unknown as { ngomaPreloader?: unknown }).ngomaPreloader;
+		}
+	});
 });

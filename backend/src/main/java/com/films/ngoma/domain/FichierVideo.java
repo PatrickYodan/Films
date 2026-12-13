@@ -5,7 +5,7 @@ import com.films.ngoma.enums.Qualite;
 import jakarta.persistence.*;
 
 /**
- * Rendition HLS d'un film pour une qualité donnée (une au plus par qualité).
+ * Rendition vidéo d'un film ou d'un épisode pour une qualité donnée (une au plus par qualité).
  */
 @Entity
 @Access(AccessType.FIELD)
@@ -21,9 +21,15 @@ public class FichierVideo implements JpaConstants {
 	@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = TABLE_SEQ)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	/** Film propriétaire (null pour un épisode de série). */
+	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "film_id")
 	private Film film;
+
+	/** Épisode propriétaire (null pour un film). */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "episode_id")
+	private Episode episode;
 
 	@Enumerated(EnumType.STRING)
 	private Qualite qualite;
@@ -37,10 +43,19 @@ public class FichierVideo implements JpaConstants {
 	protected FichierVideo() {
 	}
 
-	FichierVideo(Film film, Qualite qualite, String cheminHls, Long tailleOctets) {
+	private FichierVideo(Film film, Episode episode, Qualite qualite, String cheminHls, Long tailleOctets) {
 		this.film = film;
+		this.episode = episode;
 		this.qualite = qualite;
 		modifier(cheminHls, tailleOctets);
+	}
+
+	static FichierVideo pourFilm(Film film, Qualite qualite, String cheminHls, Long tailleOctets) {
+		return new FichierVideo(film, null, qualite, cheminHls, tailleOctets);
+	}
+
+	static FichierVideo pourEpisode(Episode episode, Qualite qualite, String cheminHls, Long tailleOctets) {
+		return new FichierVideo(null, episode, qualite, cheminHls, tailleOctets);
 	}
 
 	void modifier(String cheminHls, Long tailleOctets) {
@@ -54,6 +69,10 @@ public class FichierVideo implements JpaConstants {
 
 	public Film getFilm() {
 		return film;
+	}
+
+	public Episode getEpisode() {
+		return episode;
 	}
 
 	public Qualite getQualite() {

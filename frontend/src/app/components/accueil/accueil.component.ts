@@ -15,6 +15,7 @@ import { HeroCarrouselComponent } from './hero-carrousel/hero-carrousel.componen
 import { IconeComponent } from '../shared/icone/icone.component';
 import { NomIcone } from '../shared/icone/icones';
 import { SqueletteComponent } from '../shared/squelette/squelette.component';
+import { FluxDirective } from '../shared/flux/flux.directive';
 
 /** Pays mis en avant sur l'accueil (rail « Films · … »). */
 const PAYS_EN_AVANT = 'CI';
@@ -23,7 +24,7 @@ const NOMBRE_VEDETTES = 5;
 
 @Component({
 	selector: 'app-accueil',
-	imports: [RouterLink, FilmRailComponent, HeroCarrouselComponent, IconeComponent, SqueletteComponent],
+	imports: [RouterLink, FilmRailComponent, HeroCarrouselComponent, IconeComponent, SqueletteComponent, FluxDirective],
 	templateUrl: './accueil.component.html',
 	styleUrl: './accueil.component.scss',
 })
@@ -33,6 +34,7 @@ export class AccueilComponent {
 	// « undefined » = en cours de chargement (squelettes)
 	protected readonly nouveautes = toSignal(this.films({}));
 	protected readonly gratuits = toSignal(this.films({ gratuit: true }));
+	protected readonly series = toSignal(this.films({ type: 'SERIE' }));
 	protected readonly filmsPaysEnAvant = toSignal(this.films({ paysCode: PAYS_EN_AVANT }));
 	protected readonly pays = toSignal(inject(PaysService).lister().pipe(catchError(() => of([] as Pays[]))));
 	protected readonly passList = toSignal(inject(PassService).lister().pipe(catchError(() => of([] as Pass[]))), {

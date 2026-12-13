@@ -1,0 +1,127 @@
+<section class="carte-surface bloc" [class.occupe]="enCours()">
+	<div class="carte-entete">
+		<span class="pastille-icone"><app-icone nom="film" /></span>
+		<div>
+			<h2>Saisons et épisodes</h2>
+			<p>Chaque épisode a sa vidéo et ses sous-titres. Au moins un épisode avec une vidéo pour publier.</p>
+		</div>
+	</div>
+
+	@for (saison of saisons(); track saison.id) {
+		<div class="saison">
+			<div class="saison-entete">
+				<button type="button" class="deplier" [attr.aria-expanded]="!repliees().has(saison.id)" (click)="basculer(saison)">
+					<app-icone nom="chevron-bas" [taille]="18" [class.replie]="repliees().has(saison.id)" />
+					<strong>{{ saison.libelle }}</strong>
+					<small>
+						{{ saison.episodes.length }} épisode{{ saison.episodes.length > 1 ? 's' : '' }}{{ saison.annee ? ' · ' + saison.annee : '' }}
+					</small>
+				</button>
+				<div class="actions">
+					<button type="button" class="btn btn-fantome btn-icone btn-sm" title="Modifier la saison" [attr.aria-label]="'Modifier ' + saison.libelle" (click)="modifierSaison(saison)">
+						<app-icone nom="modifier" [taille]="16" />
+					</button>
+					<button type="button" class="btn btn-fantome btn-icone btn-sm danger" title="Supprimer la saison" [attr.aria-label]="'Supprimer ' + saison.libelle" (click)="supprimerSaison(saison)">
+						<app-icone nom="corbeille" [taille]="16" />
+					</button>
+				</div>
+			</div>
+
+			@if (saisonEditee() === saison.id) {
+				<div class="edition" [formGroup]="formSaison">
+<input class="champ" placeholder="Titre de la saison (facultatif)" aria-label="Titre de la saison" formControlName="titre" (keydown.enter)="$event.preventDefault(); enregistrerSaison(saison)" />
+					<input class="champ annee" type="number" placeholder="Année" aria-label="Année" formControlName="annee" (keydown.enter)="$event.preventDefault(); enregistrerSaison(saison)" />
+					<textarea class="champ" rows="2" placeholder="Résumé de la saison (facultatif)" aria-label="Résumé de la saison" formControlName="synopsis"></textarea>
+					<button type="button" class="btn btn-principal btn-sm" (click)="enregistrerSaison(saison)">Enregistrer</button>
+					<button type="button" class="btn btn-fantome btn-sm" (click)="saisonEditee.set(null)">Annuler</button>
+				</div>
+			}
+
+			@if (!repliees().has(saison.id)) {
+				<ol class="episodes">
+					@for (ep of saison.episodes; track ep.id; let premier = $first, dernier = $last) {
+						<li [class.ouvert]="episodeOuvert() === ep.id">
+							<div class="episode">
+								<span class="numero">{{ ep.numero }}</span>
+								@if (ep.vignetteUrl) {
+									<img class="mini" [src]="ep.vignetteUrl" alt="" loading="lazy" />
+								} @else {
+									<span class="mini vide"><app-icone nom="image" [taille]="14" /></span>
+								}
+								<button type="button" class="titre" (click)="ouvrirEpisode(ep)">
+									<strong>{{ ep.titre }}</strong>
+									<small>{{ ep.code }}{{ ep.dureeMinutes ? ' · ' + duree(ep.dureeMinutes) : '' }}</small>
+								</button>
+								<span class="etats">
+									@if (ep.gratuit) {
+										<span class="badge badge-succes">Offert</span>
+									}
+									@if (ep.videos.length) {
+										<span class="etat ok" title="Vidéo disponible"><app-icone nom="video" [taille]="15" /></span>
+									} @else {
+										<span class="etat manque" title="Pas encore de vidéo : l'épisode n'est pas visible">Sans vidéo</span>
+									}
+									@if (ep.sousTitres.length) {
+										<span class="etat ok" [title]="'Sous-titres : ' + ep.sousTitres.length"><app-icone nom="sous-titres" [taille]="15" /></span>
+									}
+								</span>
+								<span class="actions">
+									<button type="button" class="btn btn-fantome btn-icone btn-sm monter" title="Monter" [attr.aria-label]="'Monter ' + ep.code" [disabled]="premier || enCours()" (click)="deplacer(ep, -1)">
+										<app-icone nom="chevron-bas" [taille]="16" />
+									</button>
+									<button type="button" class="btn btn-fantome btn-icone btn-sm" title="Descendre" [attr.aria-label]="'Descendre ' + ep.code" [disabled]="dernier || enCours()" (click)="deplacer(ep, 1)">
+										<app-icone nom="chevron-bas" [taille]="16" />
+									</button>
+									<button type="button" class="btn btn-fantome btn-icone btn-sm" title="Modifier" [attr.aria-label]="'Modifier ' + ep.code" (click)="ouvrirEpisode(ep)">
+										<app-icone nom="modifier" [taille]="16" />
+									</button>
+									<button type="button" class="btn btn-fantome btn-icone btn-sm danger" title="Supprimer" [attr.aria-label]="'Supprimer ' + ep.code" (click)="supprimerEpisode(ep)">
+										<app-icone nom="corbeille" [taille]="16" />
+									</button>
+								</span>
+							</div>
+							@if (episodeOuvert() === ep.id) {
+								<app-admin-episode [film]="film()" [episode]="ep" (misAJour)="misAJour.emit($event)" (fermer)="episodeOuvert.set(null)" />
+							}
+						</li>
+					}
+				</ol>
+
+				@if (ajoutDans() === saison.id) {
+					<div class="edition ajout" [formGroup]="formEpisode">
+						<input class="champ" [placeholder]="'Titre de l’épisode ' + (saison.episodes.length + 1)" aria-label="Titre de l'épisode" formControlName="titre" (keydown.enter)="$event.preventDefault(); ajouterEpisode(saison)" />
+						<input class="champ duree" type="number" placeholder="Min" aria-label="Durée en minutes" formControlName="dureeMinutes" (keydown.enter)="$event.preventDefault(); ajouterEpisode(saison)" />
+						<label class="option-coche"><input type="checkbox" formControlName="gratuit" />Offert</label>
+						<button type="button" class="btn btn-principal btn-sm" [disabled]="enCours()" (click)="ajouterEpisode(saison)"><app-icone nom="plus" [taille]="15" />Ajouter</button>
+						<button type="button" class="btn btn-fantome btn-sm" (click)="ajoutDans.set(null)">Terminer</button>
+					</div>
+					@if (invalide(formEpisode.controls.titre)) {
+						<span class="erreur-champ">Donnez un titre à l'épisode.</span>
+					}
+				} @else {
+					<button type="button" class="btn btn-fantome btn-sm ajouter-ep" (click)="commencerAjout(saison)"><app-icone nom="plus" [taille]="15" />Ajouter un épisode</button>
+				}
+			}
+		</div>
+	} @empty {
+		<p class="texte-secondaire vide">Aucune saison pour l'instant. Commencez par la saison 1, puis ajoutez ses épisodes.</p>
+	}
+
+	@if (creation()) {
+		<div class="saison nouvelle">
+			<strong>Saison {{ saisons().length + 1 }}</strong>
+			<p class="texte-secondaire">Informations facultatives : vous pourrez les modifier plus tard. Les épisodes s'ajoutent ensuite.</p>
+			<div class="edition" [formGroup]="formSaison">
+				<input class="champ" placeholder="Titre de la saison (facultatif)" aria-label="Titre de la saison" formControlName="titre" (keydown.enter)="$event.preventDefault(); ajouterSaison()" />
+				<input class="champ annee" type="number" placeholder="Année" aria-label="Année" formControlName="annee" (keydown.enter)="$event.preventDefault(); ajouterSaison()" />
+				<textarea class="champ" rows="2" placeholder="Résumé de la saison (facultatif)" aria-label="Résumé de la saison" formControlName="synopsis"></textarea>
+				<button type="button" class="btn btn-principal btn-sm" [disabled]="enCours()" (click)="ajouterSaison()">Créer la saison et ajouter les épisodes</button>
+				<button type="button" class="btn btn-fantome btn-sm" (click)="creation.set(false)">Annuler</button>
+			</div>
+		</div>
+	} @else {
+		<button type="button" class="btn btn-secondaire btn-sm" [disabled]="enCours()" (click)="commencerSaison()">
+			<app-icone nom="plus" [taille]="16" />Ajouter la saison {{ saisons().length + 1 }}
+		</button>
+	}
+</section>

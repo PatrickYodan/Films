@@ -53,6 +53,7 @@ public interface FilmRepository extends JpaRepository<Film, Long> {
 			where f.statut = com.films.ngoma.enums.StatutFilm.PUBLIE
 			  and lower(f.titre) like :motCle
 			  and (:gratuit is null or f.gratuit = :gratuit)
+			  and (:type is null or f.type = :type)
 			  and (:genreId is null or exists (
 			        select 1 from Film f2 join f2.genres g where f2 = f and g.id = :genreId))
 			  and (:paysCode is null or exists (
@@ -62,5 +63,6 @@ public interface FilmRepository extends JpaRepository<Film, Long> {
 						  @Param("genreId") Long genreId,
 						  @Param("paysCode") String paysCode,
 						  @Param("gratuit") Boolean gratuit,
+						  @Param("type") com.films.ngoma.enums.TypeContenu type,
 						  Pageable pageable);
 }

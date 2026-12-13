@@ -1,5 +1,5 @@
-<a class="carte" [routerLink]="['/film', film().slug]">
-	<div class="affiche">
+<a class="carte" appFlux [routerLink]="['/film', film().slug]">
+	<div class="affiche" appFlux="inclinaison">
 		@if (film().afficheUrl) {
 			<img [src]="film().afficheUrl" alt="" loading="lazy" [class.chargee]="afficheChargee()" (load)="afficheChargee.set(true)" />
 		} @else {
@@ -11,6 +11,9 @@
 		<div class="badges">
 			@if (film().exclusivite) {
 				<span class="badge badge-plein">Exclusivité</span>
+			}
+			@if (film().type === 'SERIE') {
+				<span class="badge badge-verre">Série</span>
 			}
 			@if (film().gratuit) {
 				<span class="badge badge-verre">Gratuit</span>

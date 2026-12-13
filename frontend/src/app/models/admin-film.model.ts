@@ -1,5 +1,6 @@
 import { TypeContenu } from './film.model';
 import { Qualite } from './qualite.model';
+import { SaisonAdmin } from './serie.model';
 
 /** Types alignés sur les DTO du back-office (presentation/dto/admin). */
 
@@ -87,6 +88,8 @@ export interface FilmAdminDetail {
 	distribution: Participation[];
 	videos: FichierVideo[];
 	sousTitres: SousTitre[];
+	/** Série : saisons et épisodes, y compris ceux sans vidéo (vide pour un film). */
+	saisons?: SaisonAdmin[];
 	statut: StatutFilm;
 	/** Ce qui empêche la publication (vide si le film est complet). */
 	elementsManquants: string[];

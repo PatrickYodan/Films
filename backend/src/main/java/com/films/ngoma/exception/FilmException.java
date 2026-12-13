@@ -25,6 +25,14 @@ public class FilmException extends AbstractApplicationException {
 		return new EntiteNonConnueException("Aucun film trouvé avec l'identifiant %s", singleton(String.valueOf(id)));
 	}
 
+	public static EntiteNonConnueException saisonIntrouvable(Long id) {
+		return new EntiteNonConnueException("Aucune saison trouvée avec l'identifiant %s dans cette série", singleton(String.valueOf(id)));
+	}
+
+	public static EntiteNonConnueException episodeIntrouvable(Long id) {
+		return new EntiteNonConnueException("Aucun épisode trouvé avec l'identifiant %s dans cette série", singleton(String.valueOf(id)));
+	}
+
 	public static FilmException imageInvalide() {
 		return new FilmException(CodeErreur.IMAGE_INVALIDE,
 				"L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo maximum.", null);
@@ -56,5 +64,15 @@ public class FilmException extends AbstractApplicationException {
 	public static FilmException filmIncomplet(List<String> manquants) {
 		return new FilmException(CodeErreur.FILM_INCOMPLET,
 				"Le film ne peut pas être publié : il manque %s.", singleton(String.join(", ", manquants)));
+	}
+
+	public static FilmException serieAvecSaisons() {
+		return new FilmException(CodeErreur.SERIE_AVEC_SAISONS,
+				"Cette série a des saisons : supprimez-les avant d'en faire un film.", null);
+	}
+
+	public static FilmException pasUneSerie() {
+		return new FilmException(CodeErreur.PAS_UNE_SERIE,
+				"Seule une série peut avoir des saisons et des épisodes : choisissez le type « Série ».", null);
 	}
 }

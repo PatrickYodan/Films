@@ -12,187 +12,179 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <style>
-    /* ===== Préchargeur NGOMA : affiché avant le démarrage d'Angular, retiré par PreloaderService ===== */
-    @property --ngp-lumiere { syntax: '<color>'; inherits: true; initial-value: #f2b65a; }
+    /* ===== Préchargeur NGOMA : affiché avant le démarrage d'Angular, animé par GSAP (src/preloader-gsap.js),
+       retiré par PreloaderService. « Une sortie au cinéma » : quatre scènes dessinées au trait puis colorées
+       (src/preloader-scenes.js), en travelling, puis le billet NGOMA. Ici : mise en page et état de départ ;
+       tous les mouvements sont dans les scripts. ===== */
     html.ngoma-chargement, html.ngoma-chargement body { overflow: hidden; }
     .ngp {
-      --ngp-lumiere: #f2b65a;
-      position: fixed; inset: 0; z-index: 9999;
-      display: flex; flex-direction: column;
-      background: #06060c; color: #f4eee6;
-      font-family: Inter, 'Segoe UI', system-ui, sans-serif;
-      animation: ngp-lumiere 9s ease-in-out infinite;
+      position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+      color: #f6ede2; font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+      background:
+        radial-gradient(90% 55% at 72% 0%, rgb(120 36 48 / 42%), transparent 70%),
+        radial-gradient(70% 40% at 10% 8%, rgb(233 162 59 / 8%), transparent 70%),
+        linear-gradient(180deg, #17110f 0%, #12100e 55%, #1a1714 100%);
       transition: opacity .7s cubic-bezier(.25,.8,.25,1), visibility .7s;
     }
-    .ngp-scene { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; animation: ngp-apparition 1s ease both; }
-    .ngp-svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .8s cubic-bezier(.25,.8,.25,1); transform-origin: 50% 32%; }
-    .ngp-scene::after { content: ''; position: absolute; inset: auto 0 0; height: 30%; background: linear-gradient(transparent, #06060c); pointer-events: none; }
-    .ngp-texte { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 20px max(36px, 6vh); text-align: center; }
-    .ngp-marque { display: flex; align-items: center; gap: 12px; animation: ngp-monte .9s .35s cubic-bezier(.25,.8,.25,1) both; }
-    .ngp-logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #e9a23b; color: #12100e; }
-    .ngp-nom { font-family: Syne, 'Segoe UI', sans-serif; font-weight: 800; font-size: 2rem; letter-spacing: .14em; }
-    .ngp-accroche { margin: 0; color: #c9bfb2; font-size: clamp(.95rem, 2.4vw, 1.12rem); letter-spacing: .01em; animation: ngp-monte .9s .5s cubic-bezier(.25,.8,.25,1) both; }
-    .ngp-barre { position: relative; width: min(260px, 70vw); height: 3px; margin-top: 6px; overflow: hidden; border-radius: 99px; background: rgb(244 238 230 / 12%); animation: ngp-monte .9s .65s cubic-bezier(.25,.8,.25,1) both; }
-    .ngp-barre span { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #e9a23b, var(--ngp-lumiere)); transform-origin: left; transform: scaleX(0); }
-    .ngp-progression { animation: ngp-progression 6.2s cubic-bezier(.3,.55,.45,1) .2s forwards; }
-    .ngp-fin { opacity: 0; }
-    .ngp-passer { color: #857b70; font-size: .78rem; letter-spacing: .04em; opacity: 0; animation: ngp-indice .8s 2.5s ease forwards; }
-    .ngp { cursor: pointer; }
+    .ngp-gsap { transition: none; }
     .ngp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-    /* Scène */
-    .ngp-ombre { fill: #05050a; }
-    .ngp-siege { fill: #0c0e1d; }
-    .ngp-halo { animation: ngp-respire 5s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
-    .ngp-ecran-allume { animation: ngp-allumage 1.1s .15s cubic-bezier(.2,.9,.2,1) both; transform-origin: 600px 225px; }
-    .ngp-film { animation: ngp-scintille 3.4s steps(1) infinite; }
-    .ngp-soleil { animation: ngp-soleil 7s ease-in-out infinite alternate; }
-    .ngp-paysage { animation: ngp-travelling 16s ease-in-out infinite alternate; }
-    .ngp-faisceau { animation: ngp-respire 5s ease-in-out infinite; }
-    .ngp-rim { animation: ngp-scintille-doux 3.4s ease-in-out infinite; }
-    .ngp-poussieres circle { opacity: 0; animation: ngp-poussiere 7s linear infinite; animation-delay: var(--d); }
-    .ngp-tete { transform-box: fill-box; transform-origin: 50% 100%; }
-    .ngp-bouge-a { animation: ngp-tete-a 7s ease-in-out infinite; }
-    .ngp-bouge-b { animation: ngp-tete-b 9s ease-in-out infinite; }
-    .ngp-bouge-c { animation: ngp-tete-a 11s ease-in-out -3s infinite reverse; }
-    .ngp-couple { animation: ngp-couple 8s ease-in-out infinite; }
-    .ngp-popcorn { animation: ngp-popcorn 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-    /* Deux silhouettes qui traversent la savane sur l'écran : une femme portant un panier et un enfant */
-    .ngp-marcheurs { animation: ngp-traversee 22s linear infinite; }
-    .ngp-corps { animation: ngp-rebond .38s ease-in-out infinite alternate; }
-    .ngp-corps-enfant { animation-duration: .27s; }
-    .ngp-jambe, .ngp-bras { transform-box: fill-box; transform-origin: 50% 0; }
-    .ngp-pas-a { animation: ngp-pas .76s ease-in-out infinite alternate; }
-    .ngp-pas-b { animation: ngp-pas .76s ease-in-out infinite alternate-reverse; }
-    .ngp-pas-enfant-a { animation: ngp-pas .54s ease-in-out infinite alternate; }
-    .ngp-pas-enfant-b { animation: ngp-pas .54s ease-in-out infinite alternate-reverse; }
-    .ngp-place-libre { stroke: #e9a23b; stroke-opacity: .35; stroke-width: 2; stroke-dasharray: 6 8; animation: ngp-respire 3s ease-in-out infinite; }
+    /* En-tête et carte d'étape (haut gauche) */
+    .ngp-entete { position: absolute; z-index: 1; top: max(18px, 3vh); left: max(18px, 4vw); display: flex; align-items: center; gap: 10px;
+      font-size: .64rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgb(246 237 226 / 55%); }
+    .ngp-entete strong { font-family: Syne, 'Segoe UI', sans-serif; font-size: 1rem; font-weight: 800; letter-spacing: .16em; color: #f6ede2; }
+    .ngp-tiret { width: 22px; height: 2px; border-radius: 2px; background: #e9a23b; }
+    .ngp-carte { position: absolute; top: calc(max(18px, 3vh) + 34px); left: max(18px, 4vw); z-index: 1; display: flex; gap: 12px;
+      max-width: min(370px, calc(100vw - 36px)); padding: 12px 16px 13px; border: 1px solid rgb(246 237 226 / 8%); border-radius: 12px;
+      background: rgb(14 12 10 / 74%); backdrop-filter: blur(6px); }
+    .ngp-num { font-family: Syne, 'Segoe UI', sans-serif; font-size: 1.55rem; font-weight: 800; line-height: 1; color: #e9a23b; }
+    .ngp-surtitre { display: block; font-size: .58rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #e9a23b; }
+    .ngp-titre { display: block; margin-top: 2px; font-size: 1rem; font-weight: 700; }
+    .ngp-soustitre { margin: 4px 0 0; color: rgb(246 237 226 / 72%); font-size: .78rem; line-height: 1.45; }
+    /* Commandes : pause / lecture et « Passer » (haut droite), « Revoir » / « Entrer » à la fin */
+    .ngp-controles { position: absolute; top: max(12px, 2.6vh); right: max(14px, 4vw); z-index: 2; display: flex; gap: 8px; }
+    .ngp-bouton { padding: 7px 16px; border: 1px solid rgb(246 237 226 / 22%); border-radius: 99px; background: rgb(14 12 10 / 55%);
+      color: #f6ede2; font: 600 .76rem Inter, 'Segoe UI', sans-serif; letter-spacing: .04em; cursor: pointer;
+      transition: border-color .2s, color .2s, background .2s, transform .2s; }
+    .ngp-bouton:hover, .ngp-bouton:focus-visible { border-color: #e9a23b; color: #e9a23b; outline: none; }
+    .ngp-pause { min-width: 40px; padding-inline: 12px; }
+    .ngp-fin { position: absolute; left: 0; right: 0; bottom: calc(max(16px, 3vh) + 52px); z-index: 2; display: flex;
+      justify-content: center; gap: 10px; opacity: 0; visibility: hidden; }
+    .ngp-entrer { border-color: #e9a23b; background: #e9a23b; color: #12100e; }
+    .ngp-entrer:hover, .ngp-entrer:focus-visible { background: #f2b65a; color: #12100e; transform: translateY(-1px); }
+    .ngp-gsap .ngp-scene { cursor: pointer; }
 
-    /* Fin du chargement : barre complète, puis zoom vers l'écran et fondu */
-    .ngp-termine .ngp-progression { animation-play-state: paused; }
-    .ngp-termine .ngp-fin { opacity: 1; animation: ngp-fin .28s ease-out forwards; }
+    /* Scène : piste horizontale de quatre scènes (viewBox 400 × 600 ; la scène quittée s'efface) */
+    .ngp-scene { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 84px); overflow: visible; }
+    .ngp-trait { stroke: #f6ede2; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .ngp-remplir { fill-opacity: 0; }
+    .ngp-halo, .ngp-etoile, .ngp-point, .ngp-cache, .ngp-enseigne, .ngp-nuit { opacity: 0; }
+    .ngp-contour { stroke: #ffcf8a; stroke-width: 1.4; stroke-opacity: 0; }
+
+    /* Billet final NGOMA */
+    .ngp-centre { position: absolute; inset: 0 0 84px; display: grid; place-items: center; pointer-events: none; }
+    .ngp-ecusson { height: min(68vh, 560px); max-width: 86vw; aspect-ratio: 300 / 420; filter: drop-shadow(0 22px 44px rgb(0 0 0 / 55%)); }
+
+    /* Étapes (bas) ; la barre de progression de chaque scène est dans le SVG, sous l'horizon */
+    .ngp-pied { position: absolute; z-index: 1; left: max(18px, 4vw); right: max(18px, 4vw); bottom: max(16px, 3vh); }
+    .ngp-piste { height: 1px; background: rgb(246 237 226 / 10%); }
+    .ngp-etapes { display: flex; justify-content: space-between; margin: 12px 0 0; padding: 0; list-style: none;
+      color: rgb(246 237 226 / 42%); font-size: .62rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .ngp-etapes li { display: flex; align-items: center; gap: 6px; transition: color .3s; }
+    .ngp-etapes li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .ngp-etapes li.ngp-actif { color: #e9a23b; }
+    .ngp-etapes button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit;
+      text-transform: inherit; cursor: pointer; }
+    .ngp-etapes button:hover, .ngp-etapes button:focus-visible { color: #f2b65a; outline: none; }
+
+    /* État de départ : rien n'apparaît avant que GSAP ait préparé les tracés */
+    .ngp-carte, .ngp-scene, .ngp-ecusson { opacity: 0; }
+    /* Sans GSAP (script non chargé, voir le script en bas de page) : l'écusson seul, barre pleine */
+    .ngp-sans-gsap .ngp-ecusson { opacity: 1; }
+    .ngp-sans-gsap .ngp-pause, .ngp-sans-gsap .ngp-fin { display: none; }
+    html:not(.ngoma-chargement) .ngp-pause { display: none; }
+    /* Sortie sans GSAP (PreloaderService) : fondu */
     .ngp-sortie { opacity: 0; visibility: hidden; }
-    .ngp-sortie .ngp-svg { transform: scale(1.12); }
 
-    @keyframes ngp-lumiere { 0%, 100% { --ngp-lumiere: #f2b65a; } 33% { --ngp-lumiere: #6f9cff; } 66% { --ngp-lumiere: #b57cff; } }
-    @keyframes ngp-apparition { from { opacity: 0; } }
-    @keyframes ngp-monte { from { opacity: 0; transform: translateY(14px); } }
-    @keyframes ngp-allumage { 0% { transform: scale(1, .01); opacity: 0; } 35% { transform: scale(1, .01); opacity: 1; } 100% { transform: scale(1, 1); } }
-    @keyframes ngp-respire { 50% { opacity: .78; } }
-    @keyframes ngp-scintille { 0%, 100% { opacity: 1; } 41% { opacity: .93; } 43% { opacity: 1; } 77% { opacity: .96; } 79% { opacity: 1; } }
-    @keyframes ngp-scintille-doux { 50% { opacity: .82; } }
-    @keyframes ngp-soleil { to { transform: translateY(26px); } }
-    @keyframes ngp-travelling { to { transform: translateX(-150px); } }
-    @keyframes ngp-poussiere { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: .55; } 80% { opacity: .35; } 100% { opacity: 0; transform: translate(14px, -70px); } }
-    @keyframes ngp-tete-a { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-3deg); } 60% { transform: rotate(2deg); } }
-    @keyframes ngp-tete-b { 0%, 100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(2.5deg) translateY(1px); } }
-    @keyframes ngp-couple { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(1.5deg); } }
-    @keyframes ngp-popcorn { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-5px) rotate(-3deg); } 90% { transform: translateY(0); } }
-    @keyframes ngp-traversee { from { transform: translateX(-120px); } to { transform: translateX(480px); } }
-    @keyframes ngp-pas { from { transform: rotate(24deg); } to { transform: rotate(-24deg); } }
-    @keyframes ngp-rebond { to { transform: translateY(-1.2px); } }
-    @keyframes ngp-indice { to { opacity: 1; } }
-    @keyframes ngp-progression { to { transform: scaleX(.92); } }
-    @keyframes ngp-fin { from { transform: scaleX(.92); } to { transform: scaleX(1); } }
-
-    @media (max-width: 600px) {
-      .ngp-nom { font-size: 1.6rem; }
-      .ngp-logo { width: 38px; height: 38px; border-radius: 11px; }
-    }
-    /* Réduction des animations : scène fixe, barre simple, simple fondu à la fin */
-    @media (prefers-reduced-motion: reduce) {
-      .ngp, .ngp *, .ngp-scene { animation: none !important; }
-      .ngp-progression { transform: scaleX(.6); }
-      .ngp-termine .ngp-fin { opacity: 1; transform: scaleX(1); }
-      .ngp-sortie .ngp-svg { transform: none; }
+    @media (max-width: 560px) {
+      .ngp-entete span:not(.ngp-tiret) { display: none; }
+      .ngp-etapes { font-size: .52rem; letter-spacing: .04em; }
+      .ngp-etapes li::before { display: none; }
     }
   </style>
   <noscript><style>html.ngoma-chargement, html.ngoma-chargement body { overflow: auto; } #ngoma-preloader { display: none; }</style></noscript>
 </head>
 <body>
-  <!-- Préchargeur : visible dès l'ouverture, retiré par l'application (PreloaderService) quand la première page est prête -->
+  <!-- Préchargeur : visible dès l'ouverture, animé par GSAP (src/preloader-gsap.js), retiré par PreloaderService -->
   <div id="ngoma-preloader" class="ngp" role="status" aria-live="polite">
-    <div class="ngp-scene">
-    <svg class="ngp-svg" viewBox="0 35 1200 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <div class="ngp-entete" aria-hidden="true"><strong>NGOMA</strong><span class="ngp-tiret"></span><span>Le cinéma africain en streaming</span></div>
+    <div class="ngp-carte" aria-hidden="true">
+      <span class="ngp-num">01</span>
+      <div><span class="ngp-surtitre">En route</span><strong class="ngp-titre">En route pour la séance</strong><p class="ngp-soustitre">Ce soir, on se retrouve au cinéma.</p></div>
+    </div>
+    <div class="ngp-controles">
+      <button type="button" class="ngp-bouton ngp-pause" aria-pressed="false" aria-label="Mettre en pause" title="Pause (Espace)">❚❚</button>
+      <button type="button" class="ngp-bouton ngp-passer" title="Passer (Échap)">Passer</button>
+    </div>
+    <svg class="ngp-scene" viewBox="0 60 400 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="ngp-salle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1024"/><stop offset=".55" stop-color="#0a0a16"/><stop offset="1" stop-color="#06060c"/></linearGradient>
-        <linearGradient id="ngp-ecran-fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ngp-lumiere)"/><stop offset=".75" stop-color="#2a1640"/><stop offset="1" stop-color="#140b22"/></linearGradient>
-        <radialGradient id="ngp-halo" cx=".5" cy=".5" r=".5"><stop offset="0" style="stop-color:var(--ngp-lumiere);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--ngp-lumiere);stop-opacity:0"/></radialGradient>
-        <radialGradient id="ngp-deversement" cx=".5" cy=".5" r=".5"><stop offset="0" style="stop-color:var(--ngp-lumiere);stop-opacity:.24"/><stop offset="1" style="stop-color:var(--ngp-lumiere);stop-opacity:0"/></radialGradient>
-        <linearGradient id="ngp-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ngp-lumiere);stop-opacity:.7"/><stop offset=".16" style="stop-color:var(--ngp-lumiere);stop-opacity:.14"/><stop offset=".38" style="stop-color:var(--ngp-lumiere);stop-opacity:0"/></linearGradient>
-        <linearGradient id="ngp-rim-siege" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ngp-lumiere);stop-opacity:.35"/><stop offset=".12" style="stop-color:var(--ngp-lumiere);stop-opacity:0"/></linearGradient>
-        <linearGradient id="ngp-rideau" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1c0820"/><stop offset=".5" stop-color="#3a1240"/><stop offset="1" stop-color="#12051a"/></linearGradient>
-        <linearGradient id="ngp-reflet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <linearGradient id="ngp-sol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06060c" stop-opacity="0"/><stop offset="1" stop-color="#06060c"/></linearGradient>
-        <clipPath id="ngp-cadre"><rect x="330" y="80" width="540" height="290" rx="6"/></clipPath>
+        <radialGradient id="ngp-halo-or"><stop offset="0" stop-color="#fcc657" stop-opacity=".55"/><stop offset=".55" stop-color="#e9a23b" stop-opacity=".16"/><stop offset="1" stop-color="#e9a23b" stop-opacity="0"/></radialGradient>
+        <radialGradient id="ngp-halo-terre"><stop offset="0" stop-color="#e2553b" stop-opacity=".42"/><stop offset=".6" stop-color="#c8452c" stop-opacity=".12"/><stop offset="1" stop-color="#c8452c" stop-opacity="0"/></radialGradient>
+        <radialGradient id="ngp-halo-ecran"><stop offset="0" stop-color="#ffcf8a" stop-opacity=".5"/><stop offset=".6" stop-color="#e9a23b" stop-opacity=".14"/><stop offset="1" stop-color="#e9a23b" stop-opacity="0"/></radialGradient>
+        <linearGradient id="ngp-image" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c99a"/><stop offset=".6" stop-color="#e9a23b"/><stop offset="1" stop-color="#c8452c"/></linearGradient>
+        <linearGradient id="ngp-film-ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a54a"/><stop offset=".62" stop-color="#e2683a"/><stop offset="1" stop-color="#7a3324"/></linearGradient>
+        <linearGradient id="ngp-rayon" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3d6" stop-opacity=".02"/><stop offset="1" stop-color="#fff3d6" stop-opacity=".22"/></linearGradient>
+        <clipPath id="ngp-clip-ecran"><rect x="48" y="184" width="304" height="170" rx="3"/></clipPath>
+        <filter id="ngp-lueur" x="-10%" y="-600%" width="120%" height="1300%"><feGaussianBlur stdDeviation="1.8" result="flou"/><feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
-      <rect width="1200" height="700" fill="url(#ngp-salle)"/>
-      <ellipse class="ngp-halo" cx="600" cy="225" rx="470" ry="260" fill="url(#ngp-halo)"/>
-      <g class="ngp-ecran-allume">
-        <g clip-path="url(#ngp-cadre)" class="ngp-film">
-          <rect x="330" y="80" width="540" height="290" fill="url(#ngp-ecran-fond)"/>
-          <circle class="ngp-soleil" cx="600" cy="250" r="48" fill="#fff3d6" opacity=".8"/>
-          <g class="ngp-paysage">
-            <path d="M130 370 L130 285 C230 250 300 290 380 268 C470 245 540 288 620 272 C700 258 760 232 840 262 C920 292 990 252 1070 270 L1070 370 Z" fill="#3a2350" opacity=".55"/>
-            <path d="M130 370 L130 318 C220 311 300 321 390 316 C470 311 540 321 630 316 C700 311 770 310 850 316 C930 322 1000 312 1070 316 L1070 370 Z" fill="#140a1e"/>
-            <path d="M700 316 L702 272 M702 276 L690 264 M703 274 L716 262" stroke="#140a1e" stroke-width="4" stroke-linecap="round"/>
-            <ellipse cx="703" cy="262" rx="38" ry="9" fill="#140a1e"/>
-            <ellipse cx="520" cy="314" rx="20" ry="5" fill="#140a1e"/>
-          </g>
-          <g class="ngp-marcheurs"><g transform="translate(470 317) scale(1.35)" fill="#140a1e" stroke="#140a1e" stroke-linecap="round">
-            <g class="ngp-corps">
-              <line class="ngp-jambe ngp-pas-a" x1="0" y1="-14" x2="0" y2="0" stroke-width="3.6"/>
-              <line class="ngp-jambe ngp-pas-b" x1="0" y1="-14" x2="0" y2="0" stroke-width="3.6"/>
-              <path d="M-5 -30 L5 -30 L9 -12 L-9 -12 Z" stroke="none"/>
-              <line class="ngp-bras ngp-pas-b" x1="0" y1="-28" x2="0" y2="-16" stroke-width="3"/>
-              <circle cx="1" cy="-35" r="4.6" stroke="none"/>
-              <path d="M-9 -41 L11 -41 L7 -47 L-5 -47 Z" stroke="none"/>
-              <line x1="1" y1="-29" x2="3" y2="-40" stroke-width="2.4"/>
-            </g>
-            <g transform="translate(-30 0) scale(.62)">
-              <g class="ngp-corps ngp-corps-enfant">
-                <line class="ngp-jambe ngp-pas-enfant-a" x1="0" y1="-15" x2="0" y2="0" stroke-width="5"/>
-                <line class="ngp-jambe ngp-pas-enfant-b" x1="0" y1="-15" x2="0" y2="0" stroke-width="5"/>
-                <path d="M-6 -32 L6 -32 L7 -14 L-7 -14 Z" stroke="none"/>
-                <line class="ngp-bras ngp-pas-enfant-b" x1="0" y1="-30" x2="0" y2="-17" stroke-width="4.4"/>
-                <circle cx="1" cy="-38" r="6.4" stroke="none"/>
-              </g>
-            </g>
-          </g></g>
-          <rect x="330" y="80" width="540" height="290" fill="url(#ngp-reflet)"/>
-        </g>
-      </g>
-      <rect x="328" y="78" width="544" height="294" rx="7" fill="none" stroke="#1b1c30" stroke-width="4"/>
-      <path d="M0 0 H300 C282 120 300 250 280 420 C262 520 252 640 232 700 H0 Z" fill="url(#ngp-rideau)"/>
-      <path d="M80 0 C70 240 66 460 52 700 M170 0 C162 230 160 470 140 700 M245 0 C236 230 232 450 214 700" stroke="#0c0410" stroke-width="10" opacity=".55" fill="none"/>
-      <g transform="translate(1200 0) scale(-1 1)">
-        <path d="M0 0 H300 C282 120 300 250 280 420 C262 520 252 640 232 700 H0 Z" fill="url(#ngp-rideau)"/>
-        <path d="M80 0 C70 240 66 460 52 700 M170 0 C162 230 160 470 140 700 M245 0 C236 230 232 450 214 700" stroke="#0c0410" stroke-width="10" opacity=".55" fill="none"/>
-      </g>
-      <ellipse class="ngp-faisceau" cx="600" cy="470" rx="660" ry="250" fill="url(#ngp-deversement)"/>
-      <g class="ngp-poussieres" fill="#fff"><circle cx="420" cy="430" r="1.6" style="--d:-1s"/><circle cx="520" cy="470" r="1.2" style="--d:-3.5s"/><circle cx="640" cy="410" r="2" style="--d:-5s"/><circle cx="760" cy="455" r="1.4" style="--d:-2s"/><circle cx="860" cy="500" r="1.8" style="--d:-6s"/><circle cx="560" cy="520" r="1.2" style="--d:-4.2s"/><circle cx="700" cy="380" r="1.6" style="--d:-0.5s"/><circle cx="470" cy="560" r="1.4" style="--d:-2.8s"/><circle cx="820" cy="420" r="1.2" style="--d:-5.6s"/><circle cx="610" cy="480" r="1.8" style="--d:-1.6s"/><circle cx="380" cy="500" r="1.2" style="--d:-6.4s"/><circle cx="900" cy="440" r="1.4" style="--d:-3s"/></g>
-      <g class="ngp-rang"><g class="ngp-siege"><rect x="194" y="505" width="112" height="90" rx="18"/></g><g fill="url(#ngp-rim-siege)"><rect x="194" y="505" width="112" height="90" rx="18"/></g><g class="ngp-siege"><rect x="369" y="505" width="112" height="90" rx="18"/></g><g fill="url(#ngp-rim-siege)"><rect x="369" y="505" width="112" height="90" rx="18"/></g><g class="ngp-siege"><rect x="544" y="505" width="112" height="90" rx="18"/></g><g fill="url(#ngp-rim-siege)"><rect x="544" y="505" width="112" height="90" rx="18"/></g><g class="ngp-siege"><rect x="719" y="505" width="112" height="90" rx="18"/></g><g fill="url(#ngp-rim-siege)"><rect x="719" y="505" width="112" height="90" rx="18"/></g><g class="ngp-siege"><rect x="894" y="505" width="112" height="90" rx="18"/></g><g fill="url(#ngp-rim-siege)"><rect x="894" y="505" width="112" height="90" rx="18"/></g><g transform="translate(250 470) scale(0.7)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-b"><ellipse cx="0" cy="26" rx="26" ry="30"/><circle cx="2" cy="-6" r="13"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-b"><ellipse cx="0" cy="26" rx="26" ry="30"/><circle cx="2" cy="-6" r="13"/></g></g></g><g transform="translate(425 470) scale(0.7)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-a"><ellipse cx="0" cy="26" rx="27" ry="31"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-a"><ellipse cx="0" cy="26" rx="27" ry="31"/></g></g></g><g transform="translate(775 470) scale(0.7)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-c"><circle cx="0" cy="22" r="36"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-c"><circle cx="0" cy="22" r="36"/></g></g></g><g transform="translate(950 470) scale(0.7)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-b"><ellipse cx="0" cy="26" rx="27" ry="31"/><path d="M-30 18 C-30 -16 30 -16 30 18 C22 6 -22 6 -30 18 Z"/><circle cx="20" cy="-4" r="10"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-b"><ellipse cx="0" cy="26" rx="27" ry="31"/><path d="M-30 18 C-30 -16 30 -16 30 18 C22 6 -22 6 -30 18 Z"/><circle cx="20" cy="-4" r="10"/></g></g></g></g>
-      <g class="ngp-rang"><g class="ngp-siege"><rect x="50" y="590" width="160" height="140" rx="26"/></g><g fill="url(#ngp-rim-siege)"><rect x="50" y="590" width="160" height="140" rx="26"/></g><g class="ngp-siege"><rect x="285" y="590" width="160" height="140" rx="26"/></g><g fill="url(#ngp-rim-siege)"><rect x="285" y="590" width="160" height="140" rx="26"/></g><g class="ngp-siege"><rect x="520" y="590" width="160" height="140" rx="26"/></g><g fill="url(#ngp-rim-siege)"><rect x="520" y="590" width="160" height="140" rx="26"/></g><g class="ngp-siege"><rect x="755" y="590" width="160" height="140" rx="26"/></g><g fill="url(#ngp-rim-siege)"><rect x="755" y="590" width="160" height="140" rx="26"/></g><g class="ngp-siege"><rect x="990" y="590" width="160" height="140" rx="26"/></g><g fill="url(#ngp-rim-siege)"><rect x="990" y="590" width="160" height="140" rx="26"/></g><g transform="translate(130 550) scale(1.25)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-a"><circle cx="0" cy="22" r="36"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-a"><circle cx="0" cy="22" r="36"/></g></g></g><g transform="translate(372 550) scale(1.25) rotate(5 0 122)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-couple"><ellipse cx="0" cy="26" rx="27" ry="31"/><path d="M-30 18 C-30 -16 30 -16 30 18 C22 6 -22 6 -30 18 Z"/><circle cx="20" cy="-4" r="10"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-couple"><ellipse cx="0" cy="26" rx="27" ry="31"/><path d="M-30 18 C-30 -16 30 -16 30 18 C22 6 -22 6 -30 18 Z"/><circle cx="20" cy="-4" r="10"/></g></g></g><g transform="translate(593 550) scale(1.25) rotate(-4 0 122)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-couple"><ellipse cx="0" cy="26" rx="27" ry="31"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-couple"><ellipse cx="0" cy="26" rx="27" ry="31"/></g></g></g><g transform="translate(835 550) scale(1.25)"><g class="ngp-ombre"><rect x="-13" y="46" width="26" height="26" rx="6"/><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-c"><ellipse cx="0" cy="26" rx="26" ry="30"/><circle cx="2" cy="-6" r="13"/></g></g><g class="ngp-rim" fill="url(#ngp-rim)"><path d="M-78 122 C-76 92 -58 74 -26 68 C-14 66 14 66 26 68 C58 74 76 92 78 122 Z"/><g class="ngp-tete ngp-bouge-c"><ellipse cx="0" cy="26" rx="26" ry="30"/><circle cx="2" cy="-6" r="13"/></g></g></g><g class="ngp-popcorn"><path d="M895 646 L957 646 L949 704 L903 704 Z" fill="#b8323b"/><path d="M912 646 L914 704 M932 646 L931 704" stroke="#f4eee6" stroke-width="6" opacity=".85"/><g fill="#f7e7b4"><circle cx="903" cy="642" r="9"/><circle cx="918" cy="635" r="10"/><circle cx="934" cy="638" r="9"/><circle cx="949" cy="642" r="8"/><circle cx="926" cy="628" r="8"/></g><path d="M895 646 L957 646 L949 704 L903 704 Z" fill="url(#ngp-rim)"/></g><rect x="990" y="590" width="160" height="140" rx="26" fill="none" class="ngp-place-libre"/></g>
-      <rect y="560" width="1200" height="140" fill="url(#ngp-sol)"/>
+      <path class="ngp-collines" d="M-1600 470 L-1400 452 L-1150 462 L-900 446 L-650 460 L-400 448 L-160 462 L40 440 L120 452 L200 432 L300 450 L420 438 L560 456 L700 442 L860 458 L1000 440 L1150 455 L1300 444 L1460 458 L1620 446 L1780 456 L1960 442 L2200 458 L2600 448 L3000 462" fill="none" stroke="#f6ede2" stroke-opacity=".12" stroke-width="1.2"/>
+      <line x1="-3000" y1="470" x2="3400" y2="470" stroke="#f6ede2" stroke-opacity=".35" stroke-width="1"/>
+      <!-- La salle s'assombrit pendant la séance (scène 4) -->
+      <rect class="ngp-nuit" x="-3000" y="-1000" width="7000" height="3000" fill="#050403"/>
+      <!-- Barre de progression de la scène : se trace avec un point blanc en tête, puis se rétracte pendant le travelling -->
+      <path class="ngp-barre-scene" d="M10 494 Q200 486 390 496" fill="none" stroke="#e9a23b" stroke-width="2.2" stroke-linecap="round" filter="url(#ngp-lueur)"/>
+      <circle class="ngp-point" cx="10" cy="494" r="3.4" fill="#fff" filter="url(#ngp-lueur)"/>
+      <!-- Les quatre scènes, dessinées par src/preloader-scenes.js -->
+      <g class="ngp-piste-scenes"></g>
     </svg>
+    <div class="ngp-centre">
+      <!-- Billet NGOMA : affiché seul (complet) sans GSAP, ou avec prefers-reduced-motion -->
+      <svg class="ngp-ecusson" viewBox="0 0 300 420" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="ngp-forme-billet" d="M30 10 H270 Q290 10 290 30 V286 A14 14 0 0 0 290 314 V390 Q290 410 270 410 H30 Q10 410 10 390 V314 A14 14 0 0 0 10 286 V30 Q10 10 30 10 Z"/>
+          <clipPath id="ngp-clip-billet"><use href="#ngp-forme-billet"/></clipPath>
+          <linearGradient id="ngp-e-film" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a54a"/><stop offset=".62" stop-color="#e2683a"/><stop offset="1" stop-color="#7a3324"/></linearGradient>
+          <path id="ngp-arc" d="M30 104 Q150 26 270 104"/>
+        </defs>
+        <use class="ngp-e-carte" href="#ngp-forme-billet" fill="#f4eee6"/>
+        <g clip-path="url(#ngp-clip-billet)">
+          <rect width="300" height="300" fill="#f6e3c4"/>
+          <g class="ngp-e ngp-e-arc"><text font-family="Inter, 'Segoe UI', sans-serif" font-size="9.6" font-weight="800" letter-spacing="1.3" fill="#3a2b20"><textPath href="#ngp-arc" startOffset="50%" text-anchor="middle">LE CINÉMA AFRICAIN EN STREAMING</textPath></text></g>
+          <g class="ngp-e ngp-e-ecran">
+            <rect x="66" y="140" width="168" height="92" rx="2" fill="url(#ngp-e-film)" stroke="#3a2b20" stroke-width="1.4"/>
+            <circle cx="160" cy="190" r="18" fill="#ffd27a"/>
+            <path d="M66 206 C110 198 130 204 150 201 C180 196 205 204 234 199 V232 H66 Z" fill="#5a2418"/>
+            <path d="M98 207 V190 M88 191 Q98 182 108 191 Q98 186 88 191 Z" stroke="#2a120c" stroke-width="2.4" fill="#2a120c"/>
+          </g>
+          <g class="ngp-e"><circle cx="70" cy="132" r="2.6" fill="#e9a23b"/><circle cx="90" cy="132" r="2.6" fill="#ffe3a3"/><circle cx="110" cy="132" r="2.6" fill="#e9a23b"/><circle cx="130" cy="132" r="2.6" fill="#ffe3a3"/><circle cx="150" cy="132" r="2.6" fill="#e9a23b"/><circle cx="170" cy="132" r="2.6" fill="#ffe3a3"/><circle cx="190" cy="132" r="2.6" fill="#e9a23b"/><circle cx="210" cy="132" r="2.6" fill="#ffe3a3"/><circle cx="230" cy="132" r="2.6" fill="#e9a23b"/></g>
+          <g class="ngp-e"><path d="M10 114 Q40 114 52 122 Q44 210 50 300 H10 Z" fill="#c8452c"/><path d="M290 114 Q260 114 248 122 Q256 210 250 300 H290 Z" fill="#c8452c"/><path d="M10 110 H290 V120 Q220 130 150 123 Q80 130 10 120 Z" fill="#8e2a22"/></g>
+          <g class="ngp-e"><rect x="10" y="238" width="280" height="62" fill="#2f2924"/></g>
+          <g class="ngp-e"><g fill="#12100e" stroke="#ffcf8a" stroke-opacity=".6" stroke-width="1"><path d="M58 284 Q58 270 70 269 Q82 270 82 284 Z"/><circle cx="70" cy="262" r="7"/><path d="M98 284 Q98 270 110 269 Q122 270 122 284 Z"/><circle cx="110" cy="262" r="7"/><path d="M178 284 Q178 270 190 269 Q202 270 202 284 Z"/><circle cx="190" cy="262" r="7"/><path d="M218 284 Q218 270 230 269 Q242 270 242 284 Z"/><circle cx="230" cy="262" r="7"/></g>
+            <g transform="translate(150 286)"><path d="M-8 -16 H8 L5 4 H-5 Z" fill="#f4eee6"/><rect x="-4.6" y="-15" width="2.4" height="19" fill="#c8452c"/><rect x="1.2" y="-15" width="2.4" height="19" fill="#c8452c"/><circle cx="-4" cy="-18" r="3.2" fill="#ffe9c2"/><circle cx="1" cy="-19.6" r="3.2" fill="#ffe9c2"/><circle cx="5" cy="-17.4" r="3" fill="#ffe9c2"/></g></g>
+          <g class="ngp-e"><path d="M40 300 v-8 q0 -8 14 -8 q14 0 14 8 v8 Z M80 300 v-8 q0 -8 14 -8 q14 0 14 8 v8 Z M192 300 v-8 q0 -8 14 -8 q14 0 14 8 v8 Z M232 300 v-8 q0 -8 14 -8 q14 0 14 8 v8 Z" fill="#c8452c"/></g>
+          <g class="ngp-e ngp-e-bande"><rect x="0" y="300" width="300" height="120" fill="#12100e"/></g>
+        </g>
+        <line class="ngp-e" x1="28" y1="300" x2="272" y2="300" stroke="#e9a23b" stroke-width="1.4" stroke-dasharray="5 4"/>
+        <!-- Logo NGOMA (même marque que l'en-tête du site : carré or arrondi, tambour, « NGOMA » en Syne) -->
+        <g class="ngp-e ngp-e-logo"><rect x="41" y="327" width="38" height="38" rx="11" fill="#e9a23b"/>
+          <g transform="translate(48.8 334.8) scale(0.93)" fill="none" stroke="#12100e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3z"/><path d="M5 7v10c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="m8 9.7 2.2 10.1"/><path d="m16 9.7-2.2 10.1"/></g></g>
+        <text x="91" y="355" font-family="Syne, 'Segoe UI', sans-serif" font-size="24" font-weight="800" letter-spacing="2.4" fill="#f4eee6"><tspan class="ngp-lettre">N</tspan><tspan class="ngp-lettre">G</tspan><tspan class="ngp-lettre">O</tspan><tspan class="ngp-lettre">M</tspan><tspan class="ngp-lettre">A</tspan></text>
+        <text class="ngp-e" x="150" y="392" text-anchor="middle" font-family="Inter, 'Segoe UI', sans-serif" font-size="7.5" font-weight="700" letter-spacing="2.2" fill="#b3a99c">VOTRE SÉANCE COMMENCE</text>
+        <use href="#ngp-forme-billet" fill="none" stroke="#e9a23b" stroke-width="3"/>
+      </svg>
     </div>
-    <div class="ngp-texte">
-      <div class="ngp-marque">
-        <span class="ngp-logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3z"/><path d="M5 7v10c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="m8 9.7 2.2 10.1"/><path d="m16 9.7-2.2 10.1"/></svg></span>
-        <span class="ngp-nom">NGOMA</span>
-      </div>
-      <p class="ngp-accroche">Préparez-vous à vivre le cinéma autrement</p>
-      <div class="ngp-barre"><span class="ngp-progression"></span><span class="ngp-fin"></span></div>
-      <span class="ngp-passer" aria-hidden="true">Touchez ou cliquez pour passer</span>
-      <span class="ngp-sr">Chargement de NGOMA…</span>
+    <div class="ngp-fin">
+      <button type="button" class="ngp-bouton ngp-revoir">↺ Revoir</button>
+      <button type="button" class="ngp-bouton ngp-entrer">Entrer sur NGOMA</button>
     </div>
+    <nav class="ngp-pied" aria-label="Étapes de l’animation">
+      <div class="ngp-piste"></div>
+      <ol class="ngp-etapes"><li class="ngp-actif"><button type="button" data-etape="enRoute">En route</button></li><li><button type="button" data-etape="guichet">Au guichet</button></li><li><button type="button" data-etape="entree">Entrée</button></li><li><button type="button" data-etape="seance">Séance</button></li><li><button type="button" data-etape="panorama">NGOMA</button></li></ol>
+    </nav>
+    <span class="ngp-sr">Chargement de NGOMA…</span>
   </div>
   <script>
-    // Filet de sécurité : si l'application ne démarre pas, le préchargeur ne bloque pas la page indéfiniment.
+    // Sans GSAP (script non chargé) au bout de 3 s : textes et écran affichés sans animation.
     setTimeout(function () {
       var p = document.getElementById('ngoma-preloader');
-      if (p) { p.classList.add('ngp-sortie'); document.documentElement.classList.remove('ngoma-chargement'); setTimeout(function () { p.remove(); }, 900); }
-    }, 30000);
+      if (p && !window.gsap) { p.classList.add('ngp-sans-gsap'); }
+    }, 3000);
+    // Filet de sécurité : si l'application n'a pas démarré au bout de 45 s, le préchargeur ne bloque pas la page.
+    // (Une fois l'application prête, c'est l'animation qui gère la sortie : fin de l'histoire, « Passer » ou « Entrer ».)
+    setTimeout(function () {
+      var p = document.getElementById('ngoma-preloader');
+      if (p && !(window.ngomaPreloader && window.ngomaPreloader.pagePrete)) { p.classList.add('ngp-sortie'); document.documentElement.classList.remove('ngoma-chargement'); setTimeout(function () { p.remove(); }, 900); }
+    }, 45000);
   </script>
   <app-root></app-root>
 </body>

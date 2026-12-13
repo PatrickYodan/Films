@@ -1,0 +1,107 @@
+<form class="carte-surface panneau" [formGroup]="formulaire" (ngSubmit)="enregistrer()" novalidate>
+	<div class="carte-entete">
+		<span class="pastille-icone"><app-icone [nom]="pass() ? 'modifier' : 'ticket'" /></span>
+		<div>
+			<h2>{{ pass() ? 'Modifier « ' + pass()!.nom + ' »' : 'Nouveau pass' }}</h2>
+			<p>{{ pass() ? 'Référence ' + pass()!.code : 'La référence technique est créée à partir du nom' }}</p>
+		</div>
+		<button type="button" class="btn btn-fantome btn-icone btn-sm fermer" aria-label="Fermer" (click)="annule.emit()">
+			<app-icone nom="fermer" [taille]="18" />
+		</button>
+	</div>
+
+	@if (pass(); as p) {
+		@if (p.abonnesActifs > 0) {
+			<p class="message-info avertissement">
+				<app-icone nom="info" [taille]="18" />
+				<span>
+					{{ p.abonnesActifs }} abonné{{ p.abonnesActifs > 1 ? 's' : '' }} en cours garde{{ p.abonnesActifs > 1 ? 'nt' : '' }}
+					les conditions de son achat : les changements valent pour les prochains achats.
+				</span>
+			</p>
+		}
+	}
+
+	<div class="grille">
+		<div>
+			<label class="libelle" for="pass-nom">Nom</label>
+			<input id="pass-nom" class="champ" formControlName="nom" placeholder="Pass Week-end" maxlength="80" />
+			@if (invalide('nom')) {
+				<span class="erreur-champ">Le nom est obligatoire (80 caractères maximum).</span>
+			}
+		</div>
+		<div>
+			<label class="libelle" for="pass-etiquette">Étiquette <span class="optionnel">(facultatif)</span></label>
+			<input id="pass-etiquette" class="champ" formControlName="etiquette" placeholder="Le plus choisi" maxlength="50" />
+			<span class="aide">Petit badge affiché au-dessus du nom.</span>
+		</div>
+		<div>
+			<label class="libelle" for="pass-prix">Prix</label>
+			<div class="suffixe">
+				<input id="pass-prix" type="number" class="champ" formControlName="prixFcfa" [min]="prixMin" [max]="prixMax" step="50" placeholder="1000" />
+				<span>FCFA</span>
+			</div>
+			@if (invalide('prixFcfa')) {
+				<span class="erreur-champ">Prix entre {{ prixMin }} et {{ prixMax.toLocaleString('fr-FR') }} FCFA.</span>
+			}
+		</div>
+		<div>
+			<label class="libelle" for="pass-duree">Durée d'accès</label>
+			<div class="duree">
+				<input id="pass-duree" type="number" class="champ" formControlName="duree" min="1" placeholder="7" />
+				<select class="champ" formControlName="unite" aria-label="Unité de durée">
+					<option value="heures">heures</option>
+					<option value="jours">jours</option>
+				</select>
+			</div>
+			@if (invalide('duree')) {
+				<span class="erreur-champ">Durée entre 1 heure et 365 jours.</span>
+			}
+		</div>
+		<div>
+			<label class="libelle" for="pass-ecrans">Écrans simultanés</label>
+			<select id="pass-ecrans" class="champ" formControlName="ecransMax">
+				@for (n of ecrans; track n) {
+					<option [ngValue]="n">{{ n }} écran{{ n > 1 ? 's' : '' }}</option>
+				}
+			</select>
+		</div>
+		<div>
+			<label class="libelle" for="pass-qualite">Qualité maximale</label>
+			<select id="pass-qualite" class="champ" formControlName="qualiteMax">
+				@for (q of qualites; track q.code) {
+					<option [value]="q.code">{{ q.libelle }}</option>
+				}
+			</select>
+		</div>
+		<div class="pleine">
+			<label class="libelle" for="pass-description">Description <span class="optionnel">(facultatif)</span></label>
+			<textarea id="pass-description" class="champ" rows="2" formControlName="description" maxlength="255" placeholder="7 jours d'accès illimité, 1 écran."></textarea>
+			@if (invalide('description')) {
+				<span class="erreur-champ">255 caractères maximum.</span>
+			}
+		</div>
+	</div>
+
+	<div class="pied">
+		<label class="interrupteur"><input type="checkbox" formControlName="actif" /><span>En vente<small>Proposé sur la page Abonnement</small></span></label>
+		<p class="apercu"><app-icone nom="oeil" [taille]="16" />{{ apercu() }}</p>
+	</div>
+
+	@if (erreur()) {
+		<p class="message-erreur" role="alert">
+			<app-icone nom="alerte" [taille]="18" />
+			<span>{{ erreur() }}</span>
+		</p>
+	}
+
+	<div class="actions">
+		@if (conflit()) {
+			<button type="button" class="btn btn-secondaire" (click)="recharger.emit()"><app-icone nom="recharger" [taille]="17" />Recharger la liste</button>
+		}
+		<button type="button" class="btn btn-fantome" (click)="annule.emit()">Annuler</button>
+		<button type="submit" class="btn btn-principal" [disabled]="enCours()">
+			<app-icone nom="check" [taille]="17" [epaisseur]="2.2" />{{ enCours() ? 'Enregistrement…' : pass() ? 'Enregistrer' : 'Créer le pass' }}
+		</button>
+	</div>
+</form>

@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type Hls from 'hls.js';
-import { catchError, of, switchMap, tap } from 'rxjs';
+import { Subscription, catchError, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { messageErreur } from '../../models/application-erreur.model';
 import { Lecture } from '../../models/lecture.model';
@@ -11,9 +11,11 @@ import { QUALITES, Qualite } from '../../models/qualite.model';
 import { FilmService } from '../../services/film.service';
 import { formaterDuree } from '../../services/format';
 import { LectureService } from '../../services/lecture.service';
+import { VisionnageService } from '../../services/visionnage.service';
 import { CLE_QUALITE } from '../fiche-film/fiche-film.component';
 import { ChargementComponent } from '../shared/chargement/chargement.component';
 import { IconeComponent } from '../shared/icone/icone.component';
+import { FluxDirective } from '../shared/flux/flux.directive';
 
 type EtatLecture = 'chargement' | 'pret' | 'pass' | 'indisponible' | 'erreur';
 
@@ -24,13 +26,18 @@ const AUCUN = 'aucun';
 /** Hauteur d'image visée pour chaque qualité (choix du niveau dans un flux à plusieurs résolutions). */
 const HAUTEURS: Record<Qualite, number> = { ECO_240P: 240, STANDARD_480P: 480, HD_1080P: 1080 };
 
+/** Enregistrement de la position de lecture pendant la lecture (reprise), en millisecondes. */
+const INTERVALLE_SAUVEGARDE = 15_000;
+/** Délai avant l'épisode suivant, en secondes. */
+const DELAI_SUIVANT = 10;
+
 /**
  * Lecteur vidéo HLS. Les droits (film gratuit ou pass actif) sont vérifiés par le backend
  * à l'ouverture (POST /ws/lecture/{slug}) ; hls.js n'est chargé qu'au moment de lire.
  */
 @Component({
 	selector: 'app-lecteur',
-	imports: [RouterLink, ChargementComponent, IconeComponent],
+	imports: [RouterLink, ChargementComponent, IconeComponent, FluxDirective],
 	templateUrl: './lecteur.component.html',
 	styleUrl: './lecteur.component.scss',
 })
@@ -38,9 +45,17 @@ export class LecteurComponent {
 	readonly slug = input.required<string>();
 	/** Paramètre « qualite » de l'adresse (choisi sur la fiche film). */
 	readonly qualite = input<Qualite | undefined>();
+	/** Paramètre « episode » de l'adresse (série) : identifiant de l'épisode à lire. */
+	readonly episode = input<string | undefined>();
+	protected readonly episodeId = computed(() => {
+		const id = Number(this.episode());
+		return Number.isInteger(id) && id > 0 ? id : null;
+	});
 
 	private readonly filmService = inject(FilmService);
 	private readonly lectureService = inject(LectureService);
+	private readonly visionnageService = inject(VisionnageService);
+	private readonly router = inject(Router);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
 	private hls: Hls | null = null;
@@ -48,6 +63,12 @@ export class LecteurComponent {
 	private imposerChoixJusqua = 0;
 	/** Position à reprendre après un changement de qualité. */
 	private reprise = 0;
+	/** Contenu (film ou épisode) dont la lecture est ouverte, pour distinguer un changement de qualité d'un changement d'épisode. */
+	private contenuOuvert: string | null = null;
+	private enCours: { slug: string; episodeId: number | null } | null = null;
+	private ouverture: Subscription | null = null;
+	private derniereSauvegarde = 0;
+	private minuterie: ReturnType<typeof setInterval> | null = null;
 
 	protected readonly introuvable = signal(false);
 	protected readonly film = toSignal(
@@ -76,8 +97,21 @@ export class LecteurComponent {
 	);
 	protected readonly meta = computed(() => {
 		const f = this.film();
-		return f ? [f.annee, formaterDuree(f.dureeMinutes), f.genres.map((g) => g.nom).join(', ')].filter(Boolean).join(' · ') : '';
+		const duree = f?.type === 'SERIE' ? null : formaterDuree(f?.dureeMinutes ?? null);
+		return f ? [f.annee, duree, f.genres.map((g) => g.nom).join(', ')].filter(Boolean).join(' · ') : '';
 	});
+	/** Épisode en cours de lecture (série). */
+	protected readonly episodeCourant = computed(() => this.lecture()?.episode ?? null);
+	protected readonly nature = computed(() =>
+		this.episodeId() !== null || this.film()?.type === 'SERIE' ? 'cet épisode' : 'ce film'
+	);
+	/** Adresse de retour après l'achat d'un pass : le même épisode. */
+	protected readonly retour = computed(() => {
+		const id = this.episodeId();
+		return '/regarder/' + this.slug() + (id !== null ? '/episode/' + id : '');
+	});
+	/** Secondes restantes avant l'épisode suivant (null : pas de compte à rebours). */
+	protected readonly compteARebours = signal<number | null>(null);
 	protected readonly pistes = computed(() => this.lecture()?.sousTitres ?? []);
 	protected readonly sousTitreChoisi = signal<string>(this.lireChoixSousTitres());
 	/** Choix affiché : la langue choisie si ce film la propose, sinon « Désactivés ». */
@@ -91,8 +125,9 @@ export class LecteurComponent {
 	constructor() {
 		effect(() => {
 			const slug = this.slug();
+			const episodeId = this.episodeId();
 			const qualite = this.qualiteChoisie();
-			untracked(() => this.ouvrir(slug, qualite));
+			untracked(() => this.ouvrir(slug, episodeId, qualite));
 		});
 		effect(() => {
 			const element = this.video()?.nativeElement;
@@ -101,7 +136,76 @@ export class LecteurComponent {
 				untracked(() => this.brancher(element, lecture));
 			}
 		});
-		this.destroyRef.onDestroy(() => this.detruire());
+		this.destroyRef.onDestroy(() => {
+			this.annulerSuivant();
+			this.sauvegarder();
+			this.detruire();
+		});
+	}
+
+	/** Pendant la lecture : position enregistrée toutes les 15 s environ. */
+	suivrePosition(): void {
+		if (Date.now() - this.derniereSauvegarde >= INTERVALLE_SAUVEGARDE) {
+			this.sauvegarder();
+		}
+	}
+
+	/**
+	 * Enregistre la position atteinte (reprise de lecture). Sans attendre la réponse, ni signaler d'erreur :
+	 * au pire, la reprise se fera un peu plus tôt.
+	 */
+	sauvegarder(termine = false): void {
+		const video = this.video()?.nativeElement;
+		const enCours = this.enCours;
+		if (!video || !enCours || !Number.isFinite(video.currentTime)) {
+			return;
+		}
+		const position = Math.floor(video.currentTime);
+		if (!termine && position < 5) {
+			return;
+		}
+		this.derniereSauvegarde = Date.now();
+		// Générique de fin atteint : considéré comme regardé
+		const fini = termine || (Number.isFinite(video.duration) && video.duration - position < 15);
+		this.visionnageService
+			.enregistrer(enCours.slug, { episodeId: enCours.episodeId, positionSecondes: position, termine: fini })
+			.subscribe({ error: () => undefined });
+	}
+
+	/** Fin de la vidéo : enregistrée comme regardée, puis compte à rebours vers l'épisode suivant. */
+	finDeLecture(): void {
+		this.sauvegarder(true);
+		if (!this.lecture()?.suivant) {
+			return;
+		}
+		this.annulerSuivant();
+		this.compteARebours.set(DELAI_SUIVANT);
+		this.minuterie = setInterval(() => {
+			const restant = (this.compteARebours() ?? 1) - 1;
+			if (restant <= 0) {
+				this.lireSuivant();
+			} else {
+				this.compteARebours.set(restant);
+			}
+		}, 1000);
+	}
+
+	annulerSuivant(): void {
+		if (this.minuterie) {
+			clearInterval(this.minuterie);
+			this.minuterie = null;
+		}
+		this.compteARebours.set(null);
+	}
+
+	lireSuivant(): void {
+		const suivant = this.lecture()?.suivant;
+		this.annulerSuivant();
+		if (suivant) {
+			this.router.navigate(['/regarder', this.slug(), 'episode', suivant.id], {
+				queryParams: { qualite: this.qualiteChoisie() },
+			});
+		}
 	}
 
 	changerQualite(qualite: Qualite): void {
@@ -174,19 +278,52 @@ export class LecteurComponent {
 
 	reessayer(): void {
 		this.etat.set('chargement');
-		this.ouvrir(this.slug(), this.qualiteChoisie());
+		this.ouvrir(this.slug(), this.episodeId(), this.qualiteChoisie());
 	}
 
-	private ouvrir(slug: string, qualite: Qualite): void {
-		this.reprise = this.video()?.nativeElement.currentTime ?? 0;
+	/**
+	 * Ouvre la lecture. Changement de qualité : on reprend où l'on en était. Nouveau film ou nouvel épisode :
+	 * la position du précédent est enregistrée, puis on reprend à la dernière position connue du nouveau.
+	 */
+	private ouvrir(slug: string, episodeId: number | null, qualite: Qualite): void {
+		const contenu = slug + '|' + (episodeId ?? '');
+		const memeContenu = contenu === this.contenuOuvert;
+		this.ouverture?.unsubscribe();
+		this.annulerSuivant();
+		if (memeContenu) {
+			this.reprise = this.video()?.nativeElement.currentTime ?? 0;
+		} else {
+			this.sauvegarder();
+			this.detruire();
+			this.enCours = null;
+			this.reprise = 0;
+			this.etat.set('chargement');
+		}
 		if (this.etat() !== 'pret') {
 			this.etat.set('chargement');
 		}
-		this.lectureService
-			.ouvrir(slug, qualite)
-			.pipe(takeUntilDestroyed(this.destroyRef))
+		const demande =
+			episodeId !== null
+				? this.lectureService.ouvrirEpisode(slug, episodeId, qualite)
+				: this.lectureService.ouvrir(slug, qualite);
+		this.ouverture = demande
+			.pipe(
+				switchMap((lecture) => {
+					const lu = lecture.episode?.id ?? null;
+					return memeContenu
+						? of({ lecture, position: null })
+						: this.visionnageService.position(slug, lu).pipe(map((position) => ({ lecture, position })));
+				}),
+				takeUntilDestroyed(this.destroyRef)
+			)
 			.subscribe({
-				next: (lecture) => {
+				next: ({ lecture, position }) => {
+					const lu = lecture.episode?.id ?? null;
+					if (position && !position.termine && position.positionSecondes > 5 && (position.episodeId ?? null) === lu) {
+						this.reprise = position.positionSecondes;
+					}
+					this.contenuOuvert = contenu;
+					this.enCours = { slug, episodeId: lu };
 					this.lecture.set(lecture);
 					this.etat.set('pret');
 				},

@@ -1,6 +1,6 @@
 <div class="conteneur page etat-vide">
 	<span class="code" aria-hidden="true">{{ interdit ? '403' : '404' }}</span>
-	<span class="pastille-icone grande neutre"><app-icone [nom]="interdit ? 'cadenas' : 'film'" [taille]="30" /></span>
+	<span appFlux="flottement" class="pastille-icone grande neutre"><app-icone [nom]="interdit ? 'cadenas' : 'film'" [taille]="30" /></span>
 	@if (interdit) {
 		<h1>Accès interdit</h1>
 		<p>Cette page est réservée aux administrateurs de NGOMA.</p>

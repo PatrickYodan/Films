@@ -16,6 +16,7 @@ import { PaiementService } from '../../services/paiement.service';
 import { PassService } from '../../services/pass.service';
 import { CustomValidators } from '../../validators/custom-validators';
 import { IconeComponent } from '../shared/icone/icone.component';
+import { FluxDirective } from '../shared/flux/flux.directive';
 
 type Etape = 'saisie' | 'attente' | 'confirme' | 'echec';
 
@@ -25,7 +26,7 @@ const SUIVIS_MAX = 60;
 
 @Component({
 	selector: 'app-abonnement',
-	imports: [ReactiveFormsModule, RouterLink, DatePipe, IconeComponent],
+	imports: [ReactiveFormsModule, RouterLink, DatePipe, IconeComponent, FluxDirective],
 	templateUrl: './abonnement.component.html',
 	styleUrl: './abonnement.component.scss',
 })

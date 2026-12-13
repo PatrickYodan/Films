@@ -37,7 +37,7 @@
 				<div>
 					<label class="libelle" for="type">Type</label>
 					<select id="type" class="champ" formControlName="type">
-						<option value="FILM">Film</option>
+						<option value="FILM" [disabled]="aDesSaisons()">Film</option>
 						<option value="SERIE">Série</option>
 					</select>
 				</div>
@@ -211,6 +211,23 @@
 			<button type="button" class="btn btn-secondaire btn-sm" (click)="ajouterDistribution()"><app-icone nom="plus" [taille]="16" />Ajouter une personne</button>
 		</section>
 
+		@if (estSerie()) {
+			<!-- 4. Série : saisons et épisodes (remplacent les vidéos et sous-titres du film) -->
+			@if (film()?.type === 'SERIE') {
+				<app-admin-saisons [film]="film()!" (misAJour)="film.set($event)" />
+			} @else {
+				<section class="carte-surface bloc">
+					<div class="carte-entete">
+						<span class="pastille-icone"><app-icone nom="film" /></span>
+						<div><h2>Saisons et épisodes</h2><p>Chaque épisode a sa vidéo et ses sous-titres</p></div>
+					</div>
+					<p class="message-info">
+						<app-icone nom="info" [taille]="18" />
+						{{ film() ? 'Enregistrez le brouillon pour passer ce contenu en série' : 'Enregistrez d’abord le brouillon' }}, puis ajoutez les saisons et leurs épisodes.
+					</p>
+				</section>
+			}
+		} @else {
 		<!-- 4. Vidéos -->
 		<section class="carte-surface bloc">
 			<div class="carte-entete">
@@ -313,6 +330,7 @@
 			}
 			<button type="button" class="btn btn-secondaire btn-sm" (click)="ajouterSousTitre()"><app-icone nom="plus" [taille]="16" />Ajouter un sous-titre</button>
 		</section>
+		}
 
 		<!-- Actions -->
 		<div class="barre-actions">

@@ -1,0 +1,57 @@
+@if (visibles().length) {
+	<section class="episodes">
+		<div class="entete">
+			<h2>Épisodes</h2>
+			@if (visibles().length > 1) {
+				<div class="segments" role="group" aria-label="Saison">
+					@for (s of visibles(); track s.id) {
+						<button type="button" class="segment" [class.actif]="s.id === saisonChoisie()" [attr.aria-pressed]="s.id === saisonChoisie()" (click)="choisir(s.id)">
+							Saison {{ s.numero }}
+						</button>
+					}
+				</div>
+			}
+		</div>
+
+		@if (saison(); as s) {
+			@if (s.titre || s.synopsis) {
+				<p class="texte-secondaire saison-infos">
+					@if (s.titre) {
+						<strong>{{ s.libelle }}</strong>
+					}
+					{{ s.synopsis }}
+				</p>
+			}
+			<ol class="liste">
+				@for (e of s.episodes; track e.id) {
+					<li appFlux>
+						<a class="episode" [class.en-cours]="e.id === episodeEnCours()" [routerLink]="['/regarder', slug(), 'episode', e.id]" [queryParams]="{ qualite: qualite() }">
+							<span class="vignette">
+								@if (e.vignetteUrl) {
+									<img [src]="e.vignetteUrl" alt="" loading="lazy" />
+								} @else {
+									<app-icone nom="film" [taille]="22" />
+								}
+								<span class="lecture" aria-hidden="true"><app-icone nom="lecture" [taille]="18" [epaisseur]="2" /></span>
+							</span>
+							<span class="texte">
+								<span class="ligne">
+									<strong>{{ e.numero }}. {{ e.titre }}</strong>
+									@if (e.gratuit) {
+										<span class="badge badge-succes">Gratuit</span>
+									}
+								</span>
+								<span class="texte-secondaire petit">
+									{{ e.code }}@if (duree(e.dureeMinutes)) { · {{ duree(e.dureeMinutes) }}}
+								</span>
+								@if (e.synopsis) {
+									<span class="texte-secondaire resume">{{ e.synopsis }}</span>
+								}
+							</span>
+						</a>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}

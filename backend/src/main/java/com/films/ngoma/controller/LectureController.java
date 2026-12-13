@@ -30,4 +30,15 @@ public class LectureController {
 	public LectureDto ouvrir(@PathVariable String slug, @RequestParam(required = false) Qualite qualite) {
 		return lectureFacade.ouvrir(slug, qualite);
 	}
+
+	/**
+	 * Ouvre un épisode d'une série : 200 avec l'adresse du flux et l'épisode suivant,
+	 * 403 sans pass (sauf épisode gratuit), 404 si l'épisode n'existe pas ou n'a pas de vidéo.
+	 */
+	@PostMapping("/{slug}/episode/{episodeId}")
+	@Logged
+	public LectureDto ouvrirEpisode(@PathVariable String slug, @PathVariable Long episodeId,
+									@RequestParam(required = false) Qualite qualite) {
+		return lectureFacade.ouvrirEpisode(slug, episodeId, qualite);
+	}
 }

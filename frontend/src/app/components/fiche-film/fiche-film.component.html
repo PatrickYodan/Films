@@ -31,7 +31,9 @@
 					@if (f.annee) {
 						<span><app-icone nom="calendrier" [taille]="16" />{{ f.annee }}</span>
 					}
-					@if (duree()) {
+					@if (estSerie()) {
+						<span><app-icone nom="video" [taille]="16" />{{ nombreSaisons() }} saison{{ nombreSaisons() > 1 ? 's' : '' }}</span>
+					} @else if (duree()) {
 						<span><app-icone nom="horloge" [taille]="16" />{{ duree() }}</span>
 					}
 					@if (f.classificationAge) {
@@ -40,17 +42,17 @@
 				</div>
 				<div class="puces">
 					@for (g of f.genres; track g.id) {
-						<a class="puce" routerLink="/catalogue" [queryParams]="{ genreId: g.id }">{{ g.nom }}</a>
+						<a appFlux class="puce" routerLink="/catalogue" [queryParams]="{ genreId: g.id }">{{ g.nom }}</a>
 					}
 					@for (p of f.pays; track p.code) {
-						<a class="puce" [routerLink]="['/pays', p.code]"><app-icone nom="globe" [taille]="15" />{{ p.nom }}</a>
+						<a appFlux class="puce" [routerLink]="['/pays', p.code]"><app-icone nom="globe" [taille]="15" />{{ p.nom }}</a>
 					}
 				</div>
 				@if (f.synopsisCourt) {
 					<p class="accroche">{{ f.synopsisCourt }}</p>
 				}
 				<div class="actions">
-					<button type="button" class="btn btn-principal btn-lg" (click)="regarder(f)"><app-icone nom="lecture" [taille]="18" [epaisseur]="2" />Regarder</button>
+					<button type="button" class="btn btn-principal btn-lg" (click)="regarder(f)"><app-icone nom="lecture" [taille]="18" [epaisseur]="2" />{{ aLire().libelle }}</button>
 					@if (f.bandeAnnonceUrl) {
 						<a class="btn btn-verre btn-lg" [href]="f.bandeAnnonceUrl" target="_blank" rel="noopener"><app-icone nom="video" [taille]="18" />Bande-annonce</a>
 					}
@@ -63,11 +65,15 @@
 		<section>
 			<h2>Synopsis</h2>
 			<p class="synopsis">{{ f.synopsis || f.synopsisCourt || 'Synopsis à venir.' }}</p>
+			<app-distribution [membres]="f.distribution ?? []" />
+			@if (estSerie()) {
+				<app-liste-episodes [slug]="f.slug" [saisons]="f.saisons ?? []" [qualite]="qualite()" [episodeEnCours]="visionnage()?.episodeId ?? null" />
+			}
 		</section>
 
-		<aside class="carte-surface">
+		<aside appFlux class="carte-surface">
 			<div class="carte-entete">
-				<span class="pastille-icone"><app-icone nom="signal" [taille]="20" /></span>
+				<span appFlux="flottement" class="pastille-icone"><app-icone nom="signal" [taille]="20" /></span>
 				<div>
 					<h2>Qualité de lecture</h2>
 					<p>Adaptez l'image à votre connexion</p>
@@ -75,7 +81,7 @@
 			</div>
 			<div class="qualites" role="radiogroup" aria-label="Qualité de lecture">
 				@for (q of qualites; track q.code) {
-					<button type="button" role="radio" class="option qualite" [class.selectionnee]="qualite() === q.code" [attr.aria-checked]="qualite() === q.code" (click)="choisirQualite(q.code)">
+					<button appFlux type="button" role="radio" class="option qualite" [class.selectionnee]="qualite() === q.code" [attr.aria-checked]="qualite() === q.code" (click)="choisirQualite(q.code)">
 						<span class="niveau" [attr.data-niveau]="q.niveau" aria-hidden="true"><i></i><i></i><i></i></span>
 						<span class="qualite-texte">
 							<strong>{{ q.libelle }}</strong>
@@ -93,7 +99,7 @@
 	</div>
 } @else if (erreur()) {
 	<div class="conteneur page etat-vide">
-		<span class="pastille-icone grande neutre"><app-icone nom="film" [taille]="30" /></span>
+		<span appFlux="flottement" class="pastille-icone grande neutre"><app-icone nom="film" [taille]="30" /></span>
 		<h1>Film introuvable</h1>
 		<p>{{ erreur() }}</p>
 		<a class="btn btn-principal" routerLink="/catalogue"><app-icone nom="fleche-gauche" [taille]="18" />Retour au catalogue</a>

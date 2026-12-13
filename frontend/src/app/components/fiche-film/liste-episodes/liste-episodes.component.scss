@@ -1,0 +1,114 @@
+@use 'styles/variables' as v;
+
+.episodes {
+	margin-top: 8px;
+}
+
+.entete {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 16px;
+
+	h2 {
+		margin: 0;
+	}
+}
+
+.saison-infos {
+	margin: 0 0 14px;
+}
+
+.liste {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.episode {
+	display: flex;
+	gap: 16px;
+	padding: 10px;
+	border: 1px solid transparent;
+	border-radius: var(--rayon);
+	color: inherit;
+	text-decoration: none;
+	transition: background var(--transition), border-color var(--transition);
+
+	&:hover,
+	&:focus-visible {
+		background: var(--accent-doux);
+	}
+
+	&.en-cours {
+		border-color: var(--accent-fonce);
+	}
+
+	&:hover .lecture {
+		opacity: 1;
+	}
+}
+
+.vignette {
+	position: relative;
+	display: grid;
+	place-items: center;
+	flex: 0 0 auto;
+	width: 168px;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border-radius: var(--rayon-s);
+	background: var(--bordure-douce);
+	color: var(--texte-3);
+
+	img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	@media (max-width: v.$bp-mobile) {
+		width: 112px;
+	}
+}
+
+.lecture {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: rgb(0 0 0 / 45%);
+	color: #fff;
+	opacity: 0;
+	transition: opacity var(--transition);
+}
+
+.texte {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.ligne {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.petit {
+	font-size: 0.84rem;
+}
+
+.resume {
+	display: -webkit-box;
+	overflow: hidden;
+	font-size: 0.9rem;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}

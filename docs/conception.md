@@ -215,6 +215,22 @@ classDiagram
     class Favori {
       Instant ajouteLe
     }
+    class Saison {
+      Long id
+      int numero
+      String titre
+      String synopsis
+      Integer annee
+    }
+    class Episode {
+      Long id
+      int numero
+      String titre
+      String synopsis
+      Integer dureeMinutes
+      String vignetteUrl
+      boolean gratuit
+    }
     class Visionnage {
       int positionSecondes
       Qualite qualite
@@ -239,8 +255,12 @@ classDiagram
     Film "*" --> "1..*" Genre
     Film "1" *-- "*" Participation
     Participation "*" --> "1" Personne
-    Film "1" *-- "1..3" FichierVideo
-    Film "1" *-- "*" SousTitre
+    Film "1" *-- "0..3" FichierVideo : film
+    Film "1" *-- "*" SousTitre : film
+    Film "1" *-- "*" Saison : série
+    Saison "1" *-- "*" Episode
+    Episode "1" *-- "0..3" FichierVideo
+    Episode "1" *-- "*" SousTitre
     Utilisateur "1" --> "*" Abonnement
     Abonnement "*" --> "1" Pass
     Paiement "1" --> "0..1" Abonnement : active
@@ -250,6 +270,7 @@ classDiagram
     Favori "*" --> "1" Film
     Utilisateur "1" --> "*" Visionnage
     Visionnage "*" --> "1" Film
+    Visionnage "*" --> "0..1" Episode
     Utilisateur "1" --> "*" SessionLecture
 ```
 
@@ -306,6 +327,11 @@ erDiagram
     film ||--o{ sous_titre : ""
     film ||--o{ favori : ""
     film ||--o{ visionnage : ""
+    film ||--o{ saison : ""
+    saison ||--o{ episode : ""
+    episode ||--o{ fichier_video : ""
+    episode ||--o{ sous_titre : ""
+    episode ||--o{ visionnage : ""
 
     utilisateur {
       bigint id PK
@@ -354,9 +380,28 @@ erDiagram
       varchar role
       smallint ordre
     }
+    saison {
+      bigint id PK
+      bigint film_id FK
+      smallint numero
+      varchar titre
+      text synopsis
+      smallint annee
+    }
+    episode {
+      bigint id PK
+      bigint saison_id FK
+      smallint numero
+      varchar titre
+      text synopsis
+      smallint duree_minutes
+      varchar vignette_url
+      boolean gratuit
+    }
     fichier_video {
       bigint id PK
       bigint film_id FK
+      bigint episode_id FK
       varchar qualite
       varchar chemin_hls
       bigint taille_octets
@@ -364,6 +409,7 @@ erDiagram
     sous_titre {
       bigint id PK
       bigint film_id FK
+      bigint episode_id FK
       varchar langue
       varchar libelle
       varchar fichier_vtt_url
@@ -407,8 +453,9 @@ erDiagram
       timestamptz ajoute_le
     }
     visionnage {
-      bigint utilisateur_id PK
-      bigint film_id PK
+      bigint utilisateur_id UK
+      bigint film_id UK
+      bigint episode_id UK
       int position_secondes
       varchar qualite
       boolean termine
@@ -424,6 +471,13 @@ erDiagram
 ```
 
 Index utiles : `film(gratuit)`, `film(date_sortie DESC)`, `film_pays(pays_code)`, `abonnement(utilisateur_id, date_fin)`, `paiement(reference_operateur)`, recherche plein texte sur `film(titre, synopsis)` via `tsvector` + index GIN.
+
+**Séries** (migration `V0.0.2_04`) : `saison` (unique `film_id, numero`) et `episode` (unique `saison_id, numero`),
+contraintes uniques `DEFERRABLE` pour pouvoir renuméroter dans une transaction. `fichier_video` et `sous_titre`
+appartiennent soit à un film, soit à un épisode (`film_id` ou `episode_id`, contrainte `CHECK`). `visionnage` n'a plus
+de clé primaire : une ligne par film, ou par épisode pour une série (index unique
+`(utilisateur_id, film_id, COALESCE(episode_id, 0))`) ; `film_id` est conservé pour retrouver « le dernier épisode
+regardé » d'une série. Suppressions en cascade depuis le film et l'épisode.
 
 Le prix est **figé dans `paiement.montant_fcfa`** au moment de l'achat : une modification ultérieure du tarif d'un pass n'altère pas l'historique.
 
@@ -474,12 +528,17 @@ com.films.ngoma
 │   └── openapi/              OpenApi30Config (Swagger, schéma Bearer)
 ├── controller/               SecurityController, UtilisateurController, FilmController,
 │                             PaysController, GenreController, PassController,
-│                             AbonnementController, PaiementController
+│                             AbonnementController, PaiementController, LectureController,
+│                             VisionnageController, AdminFilmController, AdminSerieController,
+│                             AdminPassController
 ├── facade/                   FilmFacade, PaysFacade, GenreFacade, PassFacade,
-│                             AbonnementFacade, PaiementFacade
+│                             AbonnementFacade, PaiementFacade, LectureFacade,
+│                             VisionnageFacade, AdminFilmFacade, AdminSerieFacade,
+│                             AdminPassFacade, StockageMedias (envois partagés films / épisodes)
 ├── service/                  SecurityService (UserDetailsService, connexion, inscription)
 ├── domain/                   AbstractEntity (audit + @Version), Utilisateur, Pays, Genre,
-│                             Film, Pass, Abonnement, Paiement
+│                             Film, Saison, Episode, FichierVideo, SousTitre, Pass,
+│                             Abonnement, Paiement
 ├── enums/                    JpaConstants, Role, TypeContenu, Fonction, Qualite,
 │                             MoyenPaiement, StatutPaiement, StatutAbonnement
 ├── exception/                CodeErreur (7000-7999), UtilisateurException, FilmException,
@@ -496,7 +555,7 @@ com.films.ngoma
 
 Migrations Flyway : `resources/flyway/schema/V0.0.1` (structure) et `resources/flyway/dev/V0.0.1` (données de référence : pays, genres, pass).
 
-À venir : lecture (FichierVideo, SousTitre, SessionLecture, URL signée), Ma liste, distribution, propositions de films, administration, client de l'agrégateur de paiement. Les tables correspondantes existent déjà.
+À venir : SessionLecture et limite d'écrans, URL signées, Ma liste, propositions de films, client de l'agrégateur de paiement. Les tables correspondantes existent déjà.
 
 ### Frontend — organisation Angular (composants *standalone*)
 
@@ -523,16 +582,44 @@ src/
     └── validators/      custom-validators (téléphone, correspondance)
 ```
 
+**Préchargeur** « Une sortie au cinéma » (`src/index.html`, `src/preloader-scenes.js` pour les dessins,
+`src/preloader-gsap.js` pour l'animation ; chargés avant Angular via `angular.json` → `scripts`, avec `gsap` et
+`DrawSVGPlugin`, gratuits). Mécanique reprise de la vidéo de référence (`reference/video_originale.mp4`) : chaque scène
+est dessinée au trait puis colorée avec une lueur, une barre dorée propre à la scène se trace sous l'horizon (point
+blanc en tête) puis se rétracte pendant le travelling vers la scène suivante. Quatre scènes de 4,2 s : en route
+(les spectateurs marchent vers le cinéma, l'enseigne s'allume), au guichet (la pièce part, deux billets reviennent),
+entrée (l'ouvreur déchire le billet, le couple s'assoit), séance (la salle s'assombrit, l'écran s'allume, le film
+passe et éclaire le public). Puis un panorama des scènes en miniature et le billet NGOMA : carte crème en fondu, écran
+né d'un point, « LE CINÉMA AFRICAIN EN STREAMING » et « NGOMA » écrits lettre par lettre, logo du site. Une seule
+timeline GSAP, un label par scène (puis `panorama`, `revelation`), ≈ 21 s, toujours jouée en entier (rythme réglé
+par la constante `RYTHME`). L'animation se manipule : pause / lecture (bouton, toucher de la scène, Espace), étapes du
+pied cliquables, ← → pour changer de scène, Échap pour passer, billet final incliné en 3D selon la souris ou le doigt,
+« Revoir » et « Entrer sur NGOMA » à la fin.
+`PreloaderService` appelle `window.ngomaPreloader.terminer()` quand la première page est prête. Sans interaction, le
+préchargeur disparaît à la fin de l'histoire ; si l'utilisateur l'a manipulée, il attend « Entrer » ou « Passer ».
+L'histoire est rejouée depuis le début à chaque chargement ; `prefers-reduced-motion` : billet directement. Sans GSAP ou sans
+les dessins, le billet s'affiche fixe ; un filet de sécurité retire le préchargeur au bout de 45 s si l'application
+n'a pas démarré.
+
+**Animations « flow » du site** (`components/shared/flux/flux.directive.ts`, directive `appFlux`, GSAP déjà chargé
+pour le préchargeur, donc sans poids ajouté) : `appFlux` (vague) fait arriver les objets en vague fluide quand ils
+entrent à l'écran — cartes de film des rails et du catalogue, puces pays et genres, atouts, formules de pass, moyens
+de paiement, épisodes, distribution, encarts de « Mon compte » — en attendant la fin du préchargeur ;
+`appFlux="flottement"` fait flotter doucement les pastilles d'icônes ; `appFlux="inclinaison"` incline l'affiche des
+cartes en 3D sous la souris. Sans GSAP, sans IntersectionObserver ou avec `prefers-reduced-motion` : aucun effet. Ni
+le préchargeur ni le back-office ne l'utilisent ; à ne pas combiner avec la classe CSS `apparition`.
+
 ### Routage Angular
 
 | Route | Écran | Garde |
 |---|---|---|
 | `/` | Accueil | — |
-| `/films`, `/series`, `/gratuit` | Catalogue filtré | — |
+| `/catalogue?type=FILM\|SERIE`, `/gratuit` | Catalogue filtré (Tous / Films / Séries) | — |
 | `/pays/:code` | Films d'un pays | — |
 | `/recherche?q=` | Résultats | — |
 | `/film/:slug` | Fiche film | — |
-| `/regarder/:slug` | Lecteur | `authGuard` + vérification droits (sauf gratuit) |
+| `/regarder/:slug` | Lecteur (film, ou premier épisode lisible d'une série) | `authGuard` + vérification droits (sauf gratuit) |
+| `/regarder/:slug/episode/:episode` | Lecteur d'un épisode | `authGuard` + vérification droits (sauf épisode offert) |
 | `/abonnement` | Choix du pass & paiement | `authGuard` |
 | `/abonnement/confirmation/:reference` | Paiement confirmé / échoué | `authGuard` |
 | `/ma-liste` | Ma liste | `authGuard` |
@@ -540,7 +627,8 @@ src/
 | `/proposer-un-film`, `/aide`, … | Pages statiques | — |
 | `/mon-compte` | Profil, photo, pass, mot de passe | `authGuard` |
 | `/admin` → `/admin/films` | Back-office : liste des films | `adminGuard` |
-| `/admin/films/nouveau`, `/admin/films/:id` | Back-office : création / modification d'un film | `adminGuard` |
+| `/admin/films/nouveau`, `/admin/films/:id` | Back-office : création / modification d'un film ou d'une série (saisons, épisodes) | `adminGuard` |
+| `/admin/pass` | Back-office : pass et tarifs | `adminGuard` |
 | `/acces-interdit` | Page « Accès interdit » (redirection d'`adminGuard`) | — |
 
 ---
@@ -554,8 +642,8 @@ Préfixe `/ws` (propriété `api.prefix`, comme dans le projet de référence). 
 | Méthode | Endpoint | Accès |
 |---|---|---|
 | `POST` | `/ws/securite/auth` · `/ws/securite/inscription` | Public → `{token}` |
-| `GET` | `/ws/film/lister?motCle=&genreId=&paysCode=&gratuit=&page=&taille=` | Public |
-| `GET` | `/ws/film/{slug}` | Public |
+| `GET` | `/ws/film/lister?motCle=&genreId=&paysCode=&gratuit=&type=&page=&taille=` | Public (`type` = `FILM` ou `SERIE` ; chaque carte porte `type` et `nombreSaisons`) |
+| `GET` | `/ws/film/{slug}` | Public : fiche avec `distribution[]` (`nom`, `fonction`, `fonctionLibelle`, `role`, `photoUrl`, dans l'ordre saisi) ; série : `saisons[]` avec leurs épisodes lisibles |
 | `GET` | `/ws/pays/lister` · `/ws/genre/lister` · `/ws/pass/lister` | Public |
 | `GET` | `/ws/utilisateur/moi` | Connecté |
 | `GET` | `/ws/abonnement/courant` | Connecté (204 si aucun) |
@@ -563,8 +651,11 @@ Préfixe `/ws` (propriété `api.prefix`, comme dans le projet de référence). 
 | `POST` | `/ws/paiement/notification` | Agrégateur (en-tête `X-Ngoma-Signature`) |
 | `PUT` | `/ws/utilisateur/moi` · `/ws/utilisateur/moi/mot-de-passe` | Connecté |
 | `GET` · `POST` · `DELETE` | `/ws/utilisateur/moi/photo` | Connecté (photo de profil, 2 Mo) |
-| `POST` | `/ws/lecture/{slug}?qualite=` | Connecté : adresse du flux HLS si film gratuit ou pass actif (qualité plafonnée par le pass) ; `403` (7401) sans pass, `404` (7402) sans vidéo |
-| `*` | `/ws/admin/film/**` | **ADMIN** — voir § 8 bis |
+| `POST` | `/ws/lecture/{slug}?qualite=` | Connecté : adresse du flux HLS si film gratuit ou pass actif (qualité plafonnée par le pass) ; `403` (7401) sans pass, `404` (7402) sans vidéo. Série : premier épisode lisible |
+| `POST` | `/ws/lecture/{slug}/episode/{episodeId}?qualite=` | Connecté : idem pour un épisode ; réponse complétée par `episode` et `suivant` (épisode suivant lisible ou `null`) |
+| `GET` · `PUT` | `/ws/visionnage/{slug}[?episodeId=]` | Connecté : reprise de lecture — voir § 8 quater |
+| `*` | `/ws/admin/film/**` | **ADMIN** — voir § 8 bis et § 8 quater |
+| `*` | `/ws/admin/pass/**` | **ADMIN** — voir § 8 ter |
 | `GET` | `/medias/**` | Public (images stockées par le back-office) |
 
 Le tableau ci-dessous décrit la cible complète (les chemins sont à lire sous le préfixe `/ws`).
@@ -649,6 +740,74 @@ service sans changer l'API. Les vidéos ne transitent jamais par Spring : seuls 
 `FilmPublicationTest`, `SlugUtilsTest`, `ImageUtilsTest` ; avec base (si `NGOMA_TEST_DB_URL` est défini, chaque test
 annulé en fin d'exécution) — `AdminFilmIntegrationTest`, `NgomaApplicationTests`. Frontend : `adminGuard`,
 `AdminFilmService`, validation du formulaire.
+
+### 8 ter. Back-office — pass et tarifs (implémenté)
+
+`AdminPassController` (`/ws/admin/pass`, rôle `ADMIN`), écran `/admin/pass` (`admin-pass`, `admin-pass-form`).
+
+| Méthode | Endpoint | Rôle |
+|---|---|---|
+| `GET` | `/lister` | Tous les pass (en vente d'abord), avec abonnés actifs, ventes et chiffre d'affaires → `PassAdminDto` |
+| `POST` | `/` | Création ; le `code` est dérivé du nom (`PASS_WEEK_END`, suffixe `_2` si pris) |
+| `PUT` | `/{id}` | Modification (`PassEditionDto` : prix 100 – 1 000 000 FCFA, durée 1 – 8 760 h, 1 – 5 écrans) ; n'affecte pas les abonnements et paiements existants (prix figé) |
+| `POST` | `/{id}/activer` · `/{id}/desactiver` | Mise en vente / retrait ; `7204` si c'est le dernier pass en vente |
+| `DELETE` | `/{id}` | Uniquement si le pass n'a jamais été vendu (`7203` sinon : le retirer de la vente) |
+
+### 8 quater. Séries : saisons, épisodes, reprise de lecture (implémenté)
+
+**Domaine** : `Film.type = SERIE` porte des `Saison` (ordonnées par `numero`), qui portent des `Episode`. Chaque
+épisode a ses vidéos et sous-titres (mêmes règles que pour un film, code commun dans `Medias` et `StockageMedias`).
+Un épisode est **lisible** s'il a au moins une vidéo ; seuls les épisodes lisibles sont publics, et une saison sans
+épisode lisible est masquée. Un épisode est accessible sans pass s'il est offert (`gratuit`) ou si la série est
+gratuite. Publication d'une série : affiche, bandeau, synopsis et au moins un épisode lisible. Une série qui a des
+saisons ne peut pas redevenir un film (`7108`) ; ajouter une saison à un film est refusé (`7109`).
+
+**Back-office** — `AdminSerieController` (`/ws/admin/film/{filmId}`), toutes les réponses renvoient la fiche
+complète `FilmAdminDetailDto` (avec `saisons[]`) :
+
+| Méthode | Endpoint | Rôle |
+|---|---|---|
+| `POST` | `/saisons` | Ajoute la saison suivante `{titre?, synopsis?, annee?}` |
+| `PUT` · `DELETE` | `/saisons/{id}` | Modifie / supprime (épisodes et fichiers compris ; saisons suivantes renumérotées) |
+| `POST` | `/saisons/{id}/episodes` | Ajoute un épisode en fin de saison `{titre, synopsis?, dureeMinutes?, gratuit}` |
+| `PUT` · `DELETE` | `/episodes/{id}` | Modifie / supprime (épisodes suivants renumérotés) |
+| `POST` | `/episodes/{id}/deplacer?position=` | Change la place de l'épisode dans sa saison |
+| `POST` | `/episodes/{id}/vignette` | Multipart `fichier`, mêmes règles que les images du film |
+| `PUT` | `/episodes/{id}/videos` · `/episodes/{id}/videos/{qualite}/fichier` | Liens ou envoi MP4, comme pour un film |
+| `PUT` · `POST` | `/episodes/{id}/sous-titres` · `/episodes/{id}/sous-titres/fichier` | Pistes de sous-titres, comme pour un film |
+
+Fichiers stockés sous `films/{slug}/episodes/{id}/`. Écran : `admin-saisons` (blocs de saison, ajout rapide
+d'épisodes, ordre ↑ ↓) et `admin-episode` (panneau d'un épisode). Une nouvelle saison se renseigne (titre, année,
+résumé, tous facultatifs) avant de passer à ses épisodes.
+
+**Spectateur** :
+
+- Fiche (`fiche-film` + `liste-episodes`) : choix de la saison, liste des épisodes (vignette, code « S1 É3 », durée,
+  résumé, badge *Gratuit*). Bouton principal : « Regarder S1 É1 », « Reprendre S1 É3 » (épisode commencé) ou l'épisode
+  suivant le dernier terminé.
+- Lecteur : `/regarder/:slug/episode/:episode` ; à la fin d'un épisode, « Épisode suivant dans 10 s »
+  (*Annuler* / *Lire maintenant*). Le retour après achat d'un pass ramène au même épisode.
+- Catalogue : filtre Tous / Films / Séries ; accueil : rail « Séries » ; carte : badge *Série* et « n saisons ».
+
+**Distribution sur la fiche** (`fiche-film/distribution`) : réalisation, scénario et production regroupés par
+fonction, puis les acteurs (photo ou initiales, nom, rôle). Section masquée si la distribution n'est pas renseignée.
+
+**Reprise de lecture** — `VisionnageController` (`/ws/visionnage/{slug}`, connecté) :
+
+| Méthode | Endpoint | Rôle |
+|---|---|---|
+| `PUT` | `/{slug}` | `{episodeId?, positionSecondes, termine}` → `204`. Pour une série, `episodeId` est obligatoire et doit appartenir à la série (`404` sinon) ; ignoré pour un film |
+| `GET` | `/{slug}[?episodeId=]` | Position de l'épisode demandé, sinon la plus récente (dernier épisode regardé) → `VisionnageDto`, ou `204` si jamais regardé |
+
+Le lecteur enregistre la position toutes les 15 s environ, à la pause, en quittant et à la fin (`termine`, aussi à
+moins de 15 s de la fin), puis reprend à la dernière position à l'ouverture. Dépôt `VisionnageRepository` en
+`JdbcTemplate` (upsert `ON CONFLICT` sur l'index unique ; horodatage `clock_timestamp()` pour distinguer deux
+enregistrements d'une même transaction).
+
+**Tests** : `SerieTest` (domaine), `SerieIntegrationTest`, `SerieApiIntegrationTest`, `VisionnageIntegrationTest`,
+`AdminPassControllerSecuriteTest`, `AdminPassIntegrationTest` ; frontend : `admin-saisons`, `liste-episodes`,
+`VisionnageService`, `admin-pass-form`, `distribution` ; `DistributionPubliqueIntegrationTest` (distribution saisie au
+back-office → fiche publique).
 
 Exemple — réponse `GET /ws/films/{slug}` :
 
@@ -851,11 +1010,11 @@ Ces jetons sont à déclarer dans `src/styles.scss` en variables CSS globales.
 | **3. Paiement** | Pass, paiement avec un agrégateur en mode bac à sable, webhook, écran Abonnement & confirmation. |
 | **4. Lecture** | Encodage HLS 3 qualités, URLs signées, lecteur hls.js, sous-titres, reprise, limite d'écrans. |
 | **5. Administration** | Back-office catalogue, upload vidéo, pass et tarifs, propositions. |
-| **6. Phase 2** | Publicité sur les films gratuits, séries/épisodes, application mobile avec téléchargement hors ligne. |
+| **6. Phase 2** | Publicité sur les films gratuits, application mobile avec téléchargement hors ligne (séries/épisodes : réalisé). |
 
 ### Points à trancher
 
 1. **Agrégateur de paiement** (CinetPay, PayDunya, FedaPay, Hub2…) : couverture des 4 opérateurs + carte dans les pays visés.
 2. **Prix des pass** en FCFA.
-3. **Séries** : le menu « Séries » existe dans la maquette mais aucun écran épisode n'est dessiné ; le modèle actuel prévoit `TypeContenu.SERIE` et devra ajouter `Saison` / `Episode`.
+3. ~~**Séries**~~ : réalisé (§ 8 quater). Restent possibles : sortie programmée des épisodes, rail « Reprendre » sur l'accueil.
 4. **Régie publicitaire** pour le catalogue gratuit.

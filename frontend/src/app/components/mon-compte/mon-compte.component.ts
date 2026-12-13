@@ -13,10 +13,11 @@ import { CustomValidators } from '../../validators/custom-validators';
 import { AvatarComponent } from '../shared/avatar/avatar.component';
 import { ChargementComponent } from '../shared/chargement/chargement.component';
 import { IconeComponent } from '../shared/icone/icone.component';
+import { FluxDirective } from '../shared/flux/flux.directive';
 
 @Component({
 	selector: 'app-mon-compte',
-	imports: [ReactiveFormsModule, RouterLink, DatePipe, AvatarComponent, ChargementComponent, IconeComponent],
+	imports: [ReactiveFormsModule, RouterLink, DatePipe, AvatarComponent, ChargementComponent, IconeComponent, FluxDirective],
 	templateUrl: './mon-compte.component.html',
 	styleUrl: './mon-compte.component.scss',
 })

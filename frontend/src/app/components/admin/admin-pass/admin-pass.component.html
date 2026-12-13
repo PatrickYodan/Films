@@ -1,0 +1,93 @@
+<div class="section-entete" #haut>
+	<div>
+		<h1 class="titre-page">Pass</h1>
+		<p class="texte-secondaire sous-titre">Formules d'accès proposées sur la page Abonnement</p>
+	</div>
+	<button type="button" class="btn btn-principal" [disabled]="edition() === 'nouveau'" (click)="ouvrir('nouveau')">
+		<app-icone nom="plus" [taille]="18" [epaisseur]="2.2" />Ajouter un pass
+	</button>
+</div>
+
+@if (edition()) {
+	<app-admin-pass-form [pass]="passEdite()" (enregistre)="enregistre($event)" (annule)="edition.set(null)" (recharger)="charger()" />
+}
+
+@if (erreur()) {
+	<div class="etat-vide">
+		<span class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="28" /></span>
+		<h2>Chargement impossible</h2>
+		<p>{{ erreur() }}</p>
+		<button type="button" class="btn btn-secondaire" (click)="charger()"><app-icone nom="recharger" [taille]="17" />Réessayer</button>
+	</div>
+} @else if (!liste() && chargement()) {
+	<app-squelette type="grille" [nombre]="3" />
+} @else if (liste(); as liste) {
+	<dl class="totaux">
+		<div><dt>En vente</dt><dd>{{ totaux().enVente }} <small>/ {{ liste.length }}</small></dd></div>
+		<div><dt>Abonnés en cours</dt><dd>{{ totaux().abonnes }}</dd></div>
+		<div><dt>Achats confirmés</dt><dd>{{ totaux().ventes }}</dd></div>
+		<div><dt>Encaissé</dt><dd>{{ fcfa(totaux().revenus) }}</dd></div>
+	</dl>
+
+	<div class="cartes" [class.recharge]="chargement()">
+		@for (pass of liste; track pass.id) {
+			<article class="carte" [class.retire]="!pass.actif" [class.edite]="passEdite()?.id === pass.id">
+				<header>
+					<span class="statut" [class.publie]="pass.actif" [class.brouillon]="!pass.actif">{{ pass.actif ? 'En vente' : 'Retiré de la vente' }}</span>
+					@if (pass.etiquette) {
+						<span class="badge badge-contour">{{ pass.etiquette }}</span>
+					}
+				</header>
+				<h2>{{ pass.nom }}</h2>
+				<p class="prix">{{ fcfa(pass.prixFcfa) }} <small>/ {{ duree(pass.dureeHeures) }}</small></p>
+				<ul class="caracteristiques">
+					<li><app-icone nom="horloge" [taille]="15" />{{ duree(pass.dureeHeures) }} d'accès</li>
+					<li><app-icone nom="appareils" [taille]="15" />{{ pass.ecransMax }} écran{{ pass.ecransMax > 1 ? 's' : '' }}</li>
+					<li><app-icone nom="signal" [taille]="15" />{{ qualite(pass.qualiteMax) }}</li>
+				</ul>
+				@if (pass.description) {
+					<p class="description">{{ pass.description }}</p>
+				}
+				<dl class="stats">
+					<div><dt>Abonnés en cours</dt><dd>{{ pass.abonnesActifs }}</dd></div>
+					<div><dt>Achats</dt><dd>{{ pass.ventes }}</dd></div>
+					<div><dt>Encaissé</dt><dd>{{ fcfa(pass.revenusFcfa) }}</dd></div>
+				</dl>
+				<footer>
+					<small class="reference" [title]="pass.modifieLe ? 'Modifié le ' + (pass.modifieLe | date: 'd MMM y, HH:mm') : ''">{{ pass.code }}</small>
+					<div class="actions">
+						<button type="button" class="btn btn-fantome btn-icone btn-sm" title="Modifier" [attr.aria-label]="'Modifier ' + pass.nom" (click)="ouvrir(pass)">
+							<app-icone nom="modifier" [taille]="17" />
+						</button>
+						<button
+							type="button"
+							class="btn btn-fantome btn-icone btn-sm"
+							[title]="pass.actif ? 'Retirer de la vente' : 'Mettre en vente'"
+							[attr.aria-label]="(pass.actif ? 'Retirer de la vente ' : 'Mettre en vente ') + pass.nom"
+							[disabled]="actionEnCours() === pass.id"
+							(click)="basculerVente(pass)"
+						>
+							<app-icone [nom]="pass.actif ? 'oeil-barre' : 'oeil'" [taille]="17" />
+						</button>
+						@if (pass.supprimable) {
+							<button type="button" class="btn btn-fantome btn-icone btn-sm supprimer" title="Supprimer" [attr.aria-label]="'Supprimer ' + pass.nom" [disabled]="actionEnCours() === pass.id" (click)="supprimer(pass)">
+								<app-icone nom="corbeille" [taille]="17" />
+							</button>
+						}
+					</div>
+				</footer>
+			</article>
+		} @empty {
+			<div class="etat-vide">
+				<span class="pastille-icone grande neutre"><app-icone nom="ticket" [taille]="28" /></span>
+				<h2>Aucun pass</h2>
+				<p>Créez une première formule pour permettre aux spectateurs de s'abonner.</p>
+			</div>
+		}
+	</div>
+	<p class="aide note">
+		<app-icone nom="info" [taille]="15" />
+		Un pass déjà acheté ne peut pas être supprimé : retirez-le de la vente. Les changements de prix ou de durée
+		valent pour les achats suivants.
+	</p>
+}

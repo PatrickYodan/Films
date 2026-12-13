@@ -42,9 +42,9 @@
 		</section>
 
 		<div class="grille">
-			<section class="carte-surface">
+			<section appFlux class="carte-surface">
 				<div class="carte-entete">
-					<span class="pastille-icone"><app-icone nom="utilisateur" /></span>
+					<span appFlux="flottement" class="pastille-icone"><app-icone nom="utilisateur" /></span>
 					<div><h2>Mes informations</h2><p>Nom et téléphone</p></div>
 				</div>
 				<form [formGroup]="formulaireProfil" (ngSubmit)="enregistrerProfil()">
@@ -81,9 +81,9 @@
 				</form>
 			</section>
 
-			<section class="carte-surface">
+			<section appFlux class="carte-surface">
 				<div class="carte-entete">
-					<span class="pastille-icone"><app-icone nom="ticket" /></span>
+					<span appFlux="flottement" class="pastille-icone"><app-icone nom="ticket" /></span>
 					<div><h2>Mon pass</h2><p>Accès aux films payants</p></div>
 				</div>
 				@if (abonnement(); as a) {
@@ -102,9 +102,9 @@
 				}
 			</section>
 
-			<section class="carte-surface">
+			<section appFlux class="carte-surface">
 				<div class="carte-entete">
-					<span class="pastille-icone"><app-icone nom="cadenas" /></span>
+					<span appFlux="flottement" class="pastille-icone"><app-icone nom="cadenas" /></span>
 					<div><h2>Mot de passe</h2><p>8 caractères minimum</p></div>
 				</div>
 				<form [formGroup]="formulaireMotDePasse" (ngSubmit)="changerMotDePasse()">

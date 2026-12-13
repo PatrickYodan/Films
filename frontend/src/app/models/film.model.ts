@@ -1,5 +1,6 @@
 import { Genre } from './genre.model';
 import { Pays } from './pays.model';
+import { Saison } from './serie.model';
 
 export type TypeContenu = 'FILM' | 'SERIE';
 
@@ -18,6 +19,21 @@ export interface FilmResume {
 	exclusivite: boolean;
 	genres: string[];
 	pays: string[];
+	/** Absent dans les anciennes réponses : considéré comme un film. */
+	type?: TypeContenu;
+	/** Série : nombre de saisons visibles (0 pour un film). */
+	nombreSaisons?: number;
+}
+
+/** Personne de la distribution sur la fiche publique (voir MembreDistributionDto). */
+export interface MembreDistribution {
+	nom: string;
+	fonction: 'ACTEUR' | 'REALISATEUR' | 'SCENARISTE' | 'PRODUCTEUR';
+	/** « Acteur », « Réalisateur »… */
+	fonctionLibelle: string;
+	/** Rôle joué (acteurs). */
+	role: string | null;
+	photoUrl: string | null;
 }
 
 /** Fiche film complète. */
@@ -40,6 +56,10 @@ export interface FilmDetail {
 	dateSortie: string | null;
 	genres: Genre[];
 	pays: Pays[];
+	/** Acteurs, réalisation… dans l'ordre d'affichage (absent dans les anciennes réponses). */
+	distribution?: MembreDistribution[];
+	/** Série : saisons et épisodes lisibles (vide pour un film). */
+	saisons?: Saison[];
 }
 
 /** Critères de recherche du catalogue. */
@@ -48,4 +68,6 @@ export interface RechercheFilm {
 	genreId?: number | null;
 	paysCode?: string | null;
 	gratuit?: boolean | null;
+	/** Films seuls, séries seules, ou tout si absent. */
+	type?: TypeContenu | null;
 }

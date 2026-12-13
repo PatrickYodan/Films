@@ -1,0 +1,188 @@
+@use 'styles/variables' as v;
+
+.bloc {
+	margin-bottom: 20px;
+	transition: opacity var(--transition);
+
+	&.occupe {
+		opacity: 0.75;
+	}
+}
+
+.vide {
+	margin: 0 0 14px;
+}
+
+.saison {
+	margin-bottom: 14px;
+	padding: 6px 12px 12px;
+	border: 1px solid var(--bordure-douce);
+	border-radius: var(--rayon-l);
+}
+
+.saison-entete,
+.episode {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.deplier,
+.titre {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 8px 0;
+	border: 0;
+	background: none;
+	color: var(--texte);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	small {
+		color: var(--texte-3);
+		font-size: 0.8rem;
+	}
+}
+
+.replie {
+	transform: rotate(-90deg);
+}
+
+app-icone {
+	transition: transform var(--transition);
+}
+
+.actions {
+	display: flex;
+	gap: 2px;
+}
+
+.danger:hover:not(:disabled) {
+	background: var(--erreur-doux);
+	color: var(--erreur);
+}
+
+.monter app-icone {
+	transform: rotate(180deg);
+}
+
+.edition {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0 10px;
+
+	> .champ {
+		flex: 1 1 220px;
+	}
+
+	> textarea.champ {
+		flex-basis: 100%;
+		resize: vertical;
+	}
+
+	.annee,
+	.duree {
+		flex: 0 0 90px;
+	}
+}
+
+.episodes {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		border-top: 1px solid var(--bordure-douce);
+	}
+}
+
+.numero {
+	width: 22px;
+	color: var(--texte-3);
+	font-size: 0.85rem;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.mini {
+	width: 64px;
+	aspect-ratio: 16 / 9;
+	flex-shrink: 0;
+	border-radius: 5px;
+	object-fit: cover;
+
+	&.vide {
+		display: grid;
+		place-items: center;
+		background: var(--surface-2);
+		color: var(--texte-3);
+	}
+}
+
+.titre {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+
+	strong {
+		overflow: hidden;
+		max-width: 100%;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&:hover strong {
+		color: var(--accent-clair);
+	}
+}
+
+.etats {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.etat {
+	display: inline-flex;
+	font-size: 0.76rem;
+
+	&.ok {
+		color: var(--succes);
+	}
+
+	&.manque {
+		color: var(--texte-3);
+	}
+}
+
+.ouvert .episode .titre strong {
+	color: var(--accent-clair);
+}
+
+.ajouter-ep {
+	margin-top: 6px;
+}
+
+@media (max-width: v.$bp-mobile) {
+	.mini,
+	.etats {
+		display: none;
+	}
+}
+
+.nouvelle {
+	padding: 12px 14px;
+	border: 1px dashed var(--bordure);
+	border-radius: var(--rayon);
+
+	p {
+		margin: 4px 0 10px;
+		font-size: 0.86rem;
+	}
+}

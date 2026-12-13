@@ -13,7 +13,6 @@ import { NomIcone } from '../../shared/icone/icones';
 export class AdminLayoutComponent {
 	/** Modules à venir, affichés désactivés. */
 	protected readonly prochainement: { libelle: string; icone: NomIcone }[] = [
-		{ libelle: 'Pass', icone: 'ticket' },
 		{ libelle: 'Paiements', icone: 'portefeuille' },
 		{ libelle: 'Utilisateurs', icone: 'utilisateurs' },
 	];

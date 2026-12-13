@@ -4,7 +4,7 @@ import com.films.ngoma.enums.JpaConstants;
 import jakarta.persistence.*;
 
 /**
- * Piste de sous-titres WebVTT d'un film (une par langue).
+ * Piste de sous-titres WebVTT d'un film ou d'un épisode (une par langue).
  */
 @Entity
 @Access(AccessType.FIELD)
@@ -20,9 +20,15 @@ public class SousTitre implements JpaConstants {
 	@GeneratedValue(strategy = GenerationType.SEQUENCE, generator = TABLE_SEQ)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	/** Film propriétaire (null pour un épisode de série). */
+	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "film_id")
 	private Film film;
+
+	/** Épisode propriétaire (null pour un film). */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "episode_id")
+	private Episode episode;
 
 	private String langue;
 	private String libelle;
@@ -33,10 +39,19 @@ public class SousTitre implements JpaConstants {
 	protected SousTitre() {
 	}
 
-	SousTitre(Film film, String langue, String libelle, String fichierVttUrl) {
+	private SousTitre(Film film, Episode episode, String langue, String libelle, String fichierVttUrl) {
 		this.film = film;
+		this.episode = episode;
 		this.langue = langue;
 		modifier(libelle, fichierVttUrl);
+	}
+
+	static SousTitre pourFilm(Film film, String langue, String libelle, String fichierVttUrl) {
+		return new SousTitre(film, null, langue, libelle, fichierVttUrl);
+	}
+
+	static SousTitre pourEpisode(Episode episode, String langue, String libelle, String fichierVttUrl) {
+		return new SousTitre(null, episode, langue, libelle, fichierVttUrl);
 	}
 
 	void modifier(String libelle, String fichierVttUrl) {
@@ -50,6 +65,10 @@ public class SousTitre implements JpaConstants {
 
 	public Film getFilm() {
 		return film;
+	}
+
+	public Episode getEpisode() {
+		return episode;
 	}
 
 	public String getLangue() {

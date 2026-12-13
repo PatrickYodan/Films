@@ -27,6 +27,13 @@
 					}
 				</select>
 			</label>
+			<div class="segments" role="group" aria-label="Type de contenu">
+				@for (t of types; track t.libelle) {
+					<button type="button" class="segment" [class.actif]="(criteres().type ?? null) === t.code" [attr.aria-pressed]="(criteres().type ?? null) === t.code" (click)="filtrer({ type: t.code })">
+						{{ t.libelle }}
+					</button>
+				}
+			</div>
 			<label class="interrupteur">
 				<input type="checkbox" [checked]="criteres().gratuit" (change)="filtrer({ gratuit: !criteres().gratuit })" />
 				Gratuits uniquement
@@ -44,7 +51,7 @@
 		<app-squelette type="grille" [nombre]="12" />
 	} @else if (erreur()) {
 		<div class="etat-vide">
-			<span class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="28" /></span>
+			<span appFlux="flottement" class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="28" /></span>
 			<h2>Catalogue indisponible</h2>
 			<p>{{ erreur() }}</p>
 			<button type="button" class="btn btn-secondaire" (click)="reinitialiser()"><app-icone nom="recharger" [taille]="18" />Réessayer</button>
@@ -69,7 +76,7 @@
 			}
 		} @else {
 			<div class="etat-vide">
-				<span class="pastille-icone grande neutre"><app-icone nom="recherche" [taille]="28" /></span>
+				<span appFlux="flottement" class="pastille-icone grande neutre"><app-icone nom="recherche" [taille]="28" /></span>
 				<h2>Aucun film trouvé</h2>
 				<p>Essayez un autre titre, un autre genre ou un autre pays.</p>
 				@if (filtresActifs()) {

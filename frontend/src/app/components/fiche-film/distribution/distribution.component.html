@@ -1,0 +1,26 @@
+@if (membres().length) {
+	<section class="distribution">
+		<h2>Distribution</h2>
+		@if (equipe().length) {
+			<dl class="equipe">
+				@for (e of equipe(); track e.fonction) {
+					<div appFlux>
+						<dt>{{ e.fonction }}</dt>
+						<dd>{{ e.noms }}</dd>
+					</div>
+				}
+			</dl>
+		}
+		@if (acteurs().length) {
+			<ul class="acteurs">
+				@for (a of acteurs(); track a.nom) {
+					<li appFlux>
+						<app-avatar class="photo" [nom]="a.nom" [photoUrl]="a.photoUrl" />
+						<strong>{{ a.nom }}</strong>
+						<span class="texte-secondaire">{{ a.role || a.fonctionLibelle }}</span>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}

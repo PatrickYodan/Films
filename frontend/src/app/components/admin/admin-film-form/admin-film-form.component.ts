@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, tap } from 'rxjs';
 import {
 	CLASSIFICATIONS_AGE,
 	FONCTIONS,
@@ -32,6 +32,7 @@ import { PaysService } from '../../../services/pays.service';
 import { CustomValidators } from '../../../validators/custom-validators';
 import { ChargementComponent } from '../../shared/chargement/chargement.component';
 import { IconeComponent } from '../../shared/icone/icone.component';
+import { AdminSaisonsComponent } from '../admin-saisons/admin-saisons.component';
 
 type LigneDistribution = FormGroup<{
 	nom: FormControl<string>;
@@ -77,7 +78,7 @@ export function creerFormulaireFilm(fb: NonNullableFormBuilder) {
  */
 @Component({
 	selector: 'app-admin-film-form',
-	imports: [ReactiveFormsModule, RouterLink, ChargementComponent, IconeComponent],
+	imports: [ReactiveFormsModule, RouterLink, ChargementComponent, IconeComponent, AdminSaisonsComponent],
 	templateUrl: './admin-film-form.component.html',
 	styleUrl: './admin-film-form.component.scss',
 })
@@ -113,6 +114,12 @@ export class AdminFilmFormComponent {
 	protected readonly envoiSousTitre = signal<number | null>(null);
 	protected readonly erreursSousTitre = signal<Record<number, string>>({});
 
+	/** Type choisi dans le formulaire : une série gère ses vidéos et sous-titres épisode par épisode. */
+	protected readonly estSerie = toSignal(this.formulaire.controls.type.valueChanges.pipe(map((type) => type === 'SERIE')), {
+		initialValue: false,
+	});
+	/** Une série qui a des saisons ne peut pas redevenir un film. */
+	protected readonly aDesSaisons = computed(() => (this.film()?.saisons?.length ?? 0) > 0);
 	protected readonly creation = computed(() => !this.id());
 	protected readonly publie = computed(() => this.film()?.statut === 'PUBLIE');
 	protected readonly images = computed(() => {
@@ -302,8 +309,9 @@ export class AdminFilmFormComponent {
 			// Mémorise tout de suite le film créé : un nouvel essai ne créera pas de doublon.
 			tap((f) => this.film.set(f)),
 			switchMap((f) => this.adminFilmService.remplacerDistribution(f.id, this.lignesDistribution())),
-			switchMap((f) => this.adminFilmService.remplacerVideos(f.id, this.lignesVideos())),
-			switchMap((f) => this.adminFilmService.remplacerSousTitres(f.id, this.lignesSousTitres())),
+			// Série : vidéos et sous-titres sont gérés épisode par épisode (section « Saisons et épisodes »).
+			switchMap((f) => (f.type === 'SERIE' ? of(f) : this.adminFilmService.remplacerVideos(f.id, this.lignesVideos()))),
+			switchMap((f) => (f.type === 'SERIE' ? of(f) : this.adminFilmService.remplacerSousTitres(f.id, this.lignesSousTitres()))),
 			tap((f) => this.film.set(f))
 		);
 	}

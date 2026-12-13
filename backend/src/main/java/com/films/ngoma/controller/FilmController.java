@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import com.films.ngoma.enums.TypeContenu;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -33,11 +34,12 @@ public class FilmController {
 										 @RequestParam(required = false) Long genreId,
 										 @RequestParam(required = false) String paysCode,
 										 @RequestParam(required = false) Boolean gratuit,
+										 @RequestParam(required = false) TypeContenu type,
 										 @RequestParam(defaultValue = "0") int page,
 										 @RequestParam(defaultValue = "20") int taille) {
 		PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(taille, 1), TAILLE_MAX),
 				Sort.by(Sort.Order.desc("dateSortie"), Sort.Order.asc("titre")));
-		return filmFacade.rechercher(new RechercheFilmDto(motCle, genreId, paysCode, gratuit), pageable);
+		return filmFacade.rechercher(new RechercheFilmDto(motCle, genreId, paysCode, gratuit, type), pageable);
 	}
 
 	/**

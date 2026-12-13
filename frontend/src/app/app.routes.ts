@@ -36,6 +36,12 @@ export const routes: Routes = [
 		loadComponent: () => import('./components/lecteur/lecteur.component').then((m) => m.LecteurComponent),
 	},
 	{
+		path: 'regarder/:slug/episode/:episode',
+		title: 'Lecture — NGOMA',
+		canActivate: [authGuard],
+		loadComponent: () => import('./components/lecteur/lecteur.component').then((m) => m.LecteurComponent),
+	},
+	{
 		path: 'abonnement',
 		title: 'Abonnement — NGOMA',
 		canActivate: [authGuard],
@@ -80,6 +86,11 @@ export const routes: Routes = [
 				title: 'Modifier un film — Administration NGOMA',
 				loadComponent: () =>
 					import('./components/admin/admin-film-form/admin-film-form.component').then((m) => m.AdminFilmFormComponent),
+			},
+			{
+				path: 'pass',
+				title: 'Pass — Administration NGOMA',
+				loadComponent: () => import('./components/admin/admin-pass/admin-pass.component').then((m) => m.AdminPassComponent),
 			},
 		],
 	},

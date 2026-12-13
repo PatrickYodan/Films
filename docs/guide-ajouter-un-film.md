@@ -53,6 +53,9 @@ cliquez sur *Remplacer*.
 
 - **Distribution** : *+ Ajouter une personne*, puis nom, fonction (acteur, réalisation…) et rôle. L'ordre des
   lignes est l'ordre d'affichage. Une personne déjà connue (même nom) est réutilisée automatiquement.
+  Sur la fiche publique, la section **Distribution** (sous le synopsis) affiche la réalisation, le scénario et la
+  production sur une ligne, puis les acteurs avec leur rôle. Pensez à cliquer sur **Enregistrer le brouillon** :
+  sans cela, la distribution n'est pas sauvegardée.
 - **Vidéos** : pour chaque qualité (240p, 480p, 1080p), cliquez sur **Envoyer un fichier MP4** ou glissez le fichier
   sur la zone de la qualité. Une barre de progression s'affiche (bouton *Annuler* pour interrompre) ; à la fin, le lien se
   remplit tout seul et la taille du fichier s'affiche. Vous pouvez aussi coller un lien `.m3u8` ou `.mp4`. Au moins une
@@ -72,6 +75,41 @@ La ligne « Pour publier, il manque : … » au-dessus des boutons vous le signa
 
 Une fois publié, le film apparaît dans le catalogue, l'accueil (Nouveautés…) et la recherche.
 Le bouton **Voir dans le catalogue** ouvre sa page publique.
+
+## Ajouter une série
+
+Une série se crée comme un film (étapes 1 à 3 : informations, genres, pays, affiche, bandeau), avec deux différences :
+les vidéos et les sous-titres sont rattachés à **chaque épisode**, et la durée se renseigne par épisode.
+
+1. Dans **Type**, choisissez **Série**, puis cliquez sur **Enregistrer le brouillon**. La section
+   **Saisons et épisodes** apparaît à la place des sections Vidéos et Sous-titres.
+2. Cliquez sur **+ Ajouter la saison 1**. Un petit formulaire s'ouvre : titre de la saison (« Le retour »),
+   année et résumé. **Tout est facultatif** : sans titre, la saison s'affiche simplement « Saison 1 ».
+   Cliquez sur **Créer la saison et ajouter les épisodes**.
+3. Ajoutez les épisodes à la suite : titre, durée en minutes, case **Offert**, puis **Ajouter** (ou la touche Entrée).
+   Le champ se vide pour l'épisode suivant, en gardant la même durée. Cliquez sur **Terminer** à la fin de la saison.
+4. Cliquez sur le titre d'un épisode pour ouvrir son panneau :
+   - **Vignette** : image horizontale (16:9) affichée dans la liste des épisodes. Facultative.
+   - **Résumé** de l'épisode, facultatif.
+   - **Épisode offert** : visible sans pass. Offrez le premier épisode pour faire découvrir la série.
+     Si la série entière est cochée **Gratuit**, tous ses épisodes sont visibles sans pass.
+   - **Vidéos** : comme pour un film, **Envoyer un MP4** par qualité, ou collez un lien `.m3u8` / `.mp4`.
+   - **Sous-titres** : code de langue, libellé, puis **Envoyer un .vtt ou .srt**.
+
+   Vignette, vidéos et sous-titres sont enregistrés dès l'envoi ; cliquez sur **Enregistrer l'épisode** pour le
+   titre, la durée, le résumé et la case *Offert*.
+5. Les flèches ↑ ↓ changent l'ordre des épisodes (ils sont renumérotés automatiquement). Le crayon d'une saison
+   modifie son titre, son année et son résumé ; la corbeille supprime la saison et tous ses épisodes.
+6. **Publier** : il faut l'affiche, le bandeau, le synopsis et **au moins un épisode avec une vidéo**.
+
+Bon à savoir :
+
+- Un épisode **sans vidéo** (mention « Sans vidéo ») n'apparaît pas pour le public : vous pouvez préparer les
+  épisodes à l'avance et ajouter les vidéos au fur et à mesure. Une saison dont aucun épisode n'a de vidéo est masquée.
+- Une série qui a des saisons ne peut pas redevenir un film : supprimez d'abord ses saisons.
+- Côté spectateur, la fiche affiche la liste des épisodes par saison. Le bouton principal propose « Regarder S1 É1 »,
+  puis « Reprendre S1 É3 » ou l'épisode suivant. À la fin d'un épisode, le suivant démarre après 10 secondes
+  (le spectateur peut annuler).
 
 ## Modifier, retirer ou supprimer un film
 
@@ -93,5 +131,7 @@ La recherche et le filtre « Brouillon / Publié » aident à retrouver un film.
 | « L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo maximum. » | Réexportez l'image dans un de ces formats ou réduisez sa taille. |
 | « Lien invalide : un fichier .m3u8 ou .mp4… » | Vérifiez le lien (il doit finir par `.m3u8` ou `.mp4`). |
 | « Choisissez un fichier vidéo MP4 de 4 Go maximum. » / « Le fichier doit être une vidéo MP4. » | Exportez la vidéo en MP4 (H.264), par exemple avec HandBrake, en réduisant la taille si besoin. |
+| « Seule une série peut avoir des saisons et des épisodes… » | Choisissez le type **Série** et enregistrez le brouillon avant d'ajouter une saison. |
+| Le type « Film » est grisé | La série a des saisons : supprimez-les d'abord si c'est vraiment un film. |
 | « Veuillez vous connecter » / retour à la page de connexion | Votre session a expiré : reconnectez-vous. Les modifications non enregistrées sont perdues. |
 | « Accès interdit » | Votre compte n'est pas administrateur : demandez l'accès à un responsable. |

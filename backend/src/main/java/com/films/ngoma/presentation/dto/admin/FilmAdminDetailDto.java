@@ -5,6 +5,7 @@ import com.films.ngoma.domain.Genre;
 import com.films.ngoma.domain.Pays;
 import com.films.ngoma.enums.StatutFilm;
 import com.films.ngoma.enums.TypeContenu;
+import com.films.ngoma.presentation.dto.serie.SaisonAdminDto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,7 +21,7 @@ public record FilmAdminDetailDto(Long id, String slug, String titre, TypeContenu
 								 boolean gratuit, boolean exclusivite, boolean telechargeable,
 								 String afficheUrl, String bandeauUrl, String bandeAnnonceUrl,
 								 List<ParticipationDto> distribution, List<FichierVideoDto> videos,
-								 List<SousTitreDto> sousTitres, StatutFilm statut, List<String> elementsManquants,
+								 List<SousTitreDto> sousTitres, List<SaisonAdminDto> saisons, StatutFilm statut, List<String> elementsManquants,
 								 long version, LocalDateTime creeLe, LocalDateTime modifieLe) {
 
 	public FilmAdminDetailDto(Film f) {
@@ -33,6 +34,7 @@ public record FilmAdminDetailDto(Long id, String slug, String titre, TypeContenu
 				f.getDistribution().stream().map(ParticipationDto::new).toList(),
 				f.getVideos().stream().map(FichierVideoDto::new).toList(),
 				f.getSousTitres().stream().map(SousTitreDto::new).toList(),
+				f.getSaisons().stream().map(SaisonAdminDto::new).toList(),
 				f.getStatut(), f.elementsManquantsPourPublication(),
 				f.getVersion(), f.getCreateAt(), f.getUpdateAt());
 	}

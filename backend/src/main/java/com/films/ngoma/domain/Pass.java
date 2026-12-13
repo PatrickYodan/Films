@@ -43,6 +43,39 @@ public class Pass extends AbstractEntity {
 	protected Pass() {
 	}
 
+	/**
+	 * Nouveau pass. Le code (référence technique utilisée lors de l'achat) ne change plus ensuite.
+	 */
+	public static Pass creer(String code, InformationsPass informations, boolean actif) {
+		Pass pass = new Pass();
+		pass.code = code;
+		pass.actif = actif;
+		pass.modifier(informations);
+		return pass;
+	}
+
+	/**
+	 * Les abonnements déjà achetés ne sont pas touchés : ils gardent leurs dates, et les paiements leur montant.
+	 */
+	public void modifier(InformationsPass informations) {
+		this.nom = informations.nom().trim();
+		this.dureeHeures = informations.dureeHeures();
+		this.prixFcfa = informations.prixFcfa();
+		this.ecransMax = informations.ecransMax();
+		this.qualiteMax = informations.qualiteMax();
+		this.etiquette = nettoyer(informations.etiquette());
+		this.description = nettoyer(informations.description());
+	}
+
+	/** Remet le pass en vente ou l'en retire (les abonnements en cours restent valables). */
+	public void definirActif(boolean actif) {
+		this.actif = actif;
+	}
+
+	private static String nettoyer(String texte) {
+		return texte == null || texte.isBlank() ? null : texte.trim();
+	}
+
 	@Override
 	public Long getId() {
 		return id;

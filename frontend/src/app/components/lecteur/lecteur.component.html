@@ -5,11 +5,21 @@
 		<a class="lien-retour" [routerLink]="['/film', f.slug]"><app-icone nom="fleche-gauche" [taille]="16" />Retour à la fiche</a>
 		<div class="ecran">
 			@if (etat() === 'pret') {
-				<video #video class="video" controls playsinline crossorigin="anonymous" [attr.poster]="f.bandeauUrl || f.afficheUrl" [attr.aria-label]="'Lecture de ' + f.titre" (loadedmetadata)="appliquerAuChargement()">
+				<video #video class="video" controls playsinline crossorigin="anonymous" [attr.poster]="f.bandeauUrl || f.afficheUrl" [attr.aria-label]="'Lecture de ' + f.titre" (loadedmetadata)="appliquerAuChargement()" (timeupdate)="suivrePosition()" (pause)="sauvegarder()" (ended)="finDeLecture()" (play)="annulerSuivant()">
 					@for (piste of pistes(); track piste.langue) {
 						<track kind="subtitles" [attr.src]="piste.url" [attr.srclang]="piste.langue" [attr.label]="piste.libelle" />
 					}
 				</video>
+				@if (compteARebours() !== null && lecture()?.suivant; as suivant) {
+					<div class="suivant" role="status">
+						<p class="texte-secondaire">Épisode suivant dans {{ compteARebours() }} s</p>
+						<p class="suivant-titre">{{ suivant.code }} · {{ suivant.titre }}</p>
+						<div class="suivant-actions">
+							<button type="button" class="btn btn-secondaire" (click)="annulerSuivant()">Annuler</button>
+							<button type="button" class="btn btn-principal" (click)="lireSuivant()"><app-icone nom="lecture" [taille]="18" />Lire maintenant</button>
+						</div>
+					</div>
+				}
 			} @else {
 				@if (f.bandeauUrl || f.afficheUrl) {
 					<img class="ecran-image" [src]="f.bandeauUrl || f.afficheUrl" alt="" />
@@ -17,20 +27,20 @@
 				<div class="ecran-voile">
 					@switch (etat()) {
 						@case ('pass') {
-							<span class="pastille-icone grande"><app-icone nom="ticket" [taille]="30" /></span>
-							<h2>Un pass est nécessaire pour regarder ce film</h2>
+							<span appFlux="flottement" class="pastille-icone grande"><app-icone nom="ticket" [taille]="30" /></span>
+							<h2>Un pass est nécessaire pour regarder {{ nature() }}</h2>
 							<p class="texte-secondaire">Pass Jour, Semaine ou Mois, payable par Mobile Money. Vous reviendrez ici après le paiement.</p>
-							<a class="btn btn-principal" routerLink="/abonnement" [queryParams]="{ retour: '/regarder/' + f.slug }">
+							<a class="btn btn-principal" routerLink="/abonnement" [queryParams]="{ retour: retour() }">
 								Choisir mon pass<app-icone nom="fleche-droite" [taille]="18" />
 							</a>
 						}
 						@case ('indisponible') {
-							<span class="pastille-icone grande neutre"><app-icone nom="video" [taille]="30" /></span>
+							<span appFlux="flottement" class="pastille-icone grande neutre"><app-icone nom="video" [taille]="30" /></span>
 							<h2>Vidéo bientôt disponible</h2>
-							<p class="texte-secondaire">Ce film n'a pas encore été mis en ligne. Revenez bientôt.</p>
+							<p class="texte-secondaire">La vidéo de {{ nature() }} n'a pas encore été mise en ligne. Revenez bientôt.</p>
 						}
 						@case ('erreur') {
-							<span class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="30" /></span>
+							<span appFlux="flottement" class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="30" /></span>
 							<h2>Lecture impossible</h2>
 							<p class="texte-secondaire">{{ erreur() }}</p>
 							<button type="button" class="btn btn-secondaire" (click)="reessayer()"><app-icone nom="recharger" [taille]="18" />Réessayer</button>
@@ -60,7 +70,7 @@
 							}
 						</div>
 					} @else {
-						<span class="indisponible">Aucun sous-titre pour ce film</span>
+						<span class="indisponible">Aucun sous-titre pour {{ nature() }}</span>
 					}
 				</div>
 				<div class="groupe">
@@ -85,6 +95,9 @@
 
 		<div class="sous-ecran">
 			<h1>{{ f.titre }}</h1>
+			@if (episodeCourant(); as e) {
+				<p class="episode">{{ e.code }} · {{ e.titre }}</p>
+			}
 			<p class="texte-secondaire">{{ meta() }}</p>
 		</div>
 
@@ -98,7 +111,7 @@
 		</div>
 	} @else if (introuvable()) {
 		<div class="etat-vide">
-			<span class="pastille-icone grande neutre"><app-icone nom="film" [taille]="30" /></span>
+			<span appFlux="flottement" class="pastille-icone grande neutre"><app-icone nom="film" [taille]="30" /></span>
 			<h1>Film introuvable</h1>
 			<p>Ce film n'existe pas ou n'est plus disponible.</p>
 			<a class="btn btn-principal" routerLink="/catalogue">Retour au catalogue</a>

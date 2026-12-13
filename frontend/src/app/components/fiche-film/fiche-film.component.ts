@@ -5,17 +5,22 @@ import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { messageErreur } from '../../models/application-erreur.model';
 import { FilmDetail } from '../../models/film.model';
 import { QUALITES, Qualite } from '../../models/qualite.model';
+import { AuthService } from '../../services/auth.service';
 import { FilmService } from '../../services/film.service';
 import { formaterDuree } from '../../services/format';
+import { VisionnageService } from '../../services/visionnage.service';
 import { FilmRailComponent } from '../shared/film-rail/film-rail.component';
 import { IconeComponent } from '../shared/icone/icone.component';
 import { SqueletteComponent } from '../shared/squelette/squelette.component';
+import { DistributionComponent } from './distribution/distribution.component';
+import { ListeEpisodesComponent } from './liste-episodes/liste-episodes.component';
+import { FluxDirective } from '../shared/flux/flux.directive';
 
 export const CLE_QUALITE = 'ngoma_qualite';
 
 @Component({
 	selector: 'app-fiche-film',
-	imports: [RouterLink, FilmRailComponent, IconeComponent, SqueletteComponent],
+	imports: [RouterLink, FilmRailComponent, IconeComponent, SqueletteComponent, DistributionComponent, ListeEpisodesComponent, FluxDirective],
 	templateUrl: './fiche-film.component.html',
 	styleUrl: './fiche-film.component.scss',
 })
@@ -25,6 +30,8 @@ export class FicheFilmComponent {
 
 	private readonly filmService = inject(FilmService);
 	private readonly router = inject(Router);
+	private readonly auth = inject(AuthService);
+	private readonly visionnageService = inject(VisionnageService);
 
 	protected readonly erreur = signal<string | null>(null);
 	protected readonly film = toSignal(
@@ -57,6 +64,37 @@ export class FicheFilmComponent {
 	);
 
 	protected readonly duree = computed(() => formaterDuree(this.film()?.dureeMinutes));
+	protected readonly estSerie = computed(() => this.film()?.type === 'SERIE');
+	/** Épisodes lisibles de la série, dans l'ordre (saison puis numéro). */
+	private readonly episodes = computed(() => (this.film()?.saisons ?? []).flatMap((s) => s.episodes));
+	protected readonly nombreSaisons = computed(() => (this.film()?.saisons ?? []).filter((s) => s.episodes.length).length);
+
+	/** Dernière position de l'utilisateur connecté (reprise). */
+	protected readonly visionnage = toSignal(
+		toObservable(this.film).pipe(
+			switchMap((film) => (film && this.auth.connecte() ? this.visionnageService.position(film.slug) : of(null)))
+		),
+		{ initialValue: null }
+	);
+
+	/**
+	 * Bouton principal. Film : « Regarder » ou « Reprendre ». Série : premier épisode, épisode commencé,
+	 * ou épisode suivant le dernier terminé.
+	 */
+	protected readonly aLire = computed<{ libelle: string; episodeId: number | null }>(() => {
+		const v = this.visionnage();
+		if (!this.estSerie()) {
+			return { libelle: v && !v.termine && v.positionSecondes > 5 ? 'Reprendre' : 'Regarder', episodeId: null };
+		}
+		const episodes = this.episodes();
+		const index = v ? episodes.findIndex((e) => e.id === v.episodeId) : -1;
+		if (index >= 0 && !v!.termine) {
+			return { libelle: 'Reprendre ' + episodes[index].code, episodeId: episodes[index].id };
+		}
+		const suivant = index >= 0 ? episodes[index + 1] : undefined;
+		const episode = suivant ?? episodes[0];
+		return episode ? { libelle: 'Regarder ' + episode.code, episodeId: episode.id } : { libelle: 'Regarder', episodeId: null };
+	});
 	protected readonly bandeauCharge = signal(false);
 	protected readonly afficheChargee = signal(false);
 
@@ -69,6 +107,8 @@ export class FicheFilmComponent {
 	}
 
 	regarder(film: FilmDetail): void {
-		this.router.navigate(['/regarder', film.slug], { queryParams: { qualite: this.qualite() } });
+		const episodeId = this.aLire().episodeId;
+		const chemin = episodeId !== null ? ['/regarder', film.slug, 'episode', episodeId] : ['/regarder', film.slug];
+		this.router.navigate(chemin, { queryParams: { qualite: this.qualite() } });
 	}
 }

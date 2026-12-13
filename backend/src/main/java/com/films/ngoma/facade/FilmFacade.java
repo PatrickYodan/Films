@@ -34,7 +34,7 @@ public class FilmFacade {
 				? null
 				: criteres.paysCode().trim().toUpperCase(Locale.ROOT);
 		return new PageDto<>(filmRepository
-				.rechercher(motCle, criteres.genreId(), paysCode, criteres.gratuit(), pageable)
+				.rechercher(motCle, criteres.genreId(), paysCode, criteres.gratuit(), criteres.type(), pageable)
 				.map(FilmResumeDto::new));
 	}
 

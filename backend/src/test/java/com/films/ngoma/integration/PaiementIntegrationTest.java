@@ -1,6 +1,7 @@
 package com.films.ngoma.integration;
 
 import com.films.ngoma.domain.Utilisateur;
+import com.films.ngoma.repository.PassRepository;
 import com.films.ngoma.repository.UtilisateurRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,9 @@ class PaiementIntegrationTest {
 	@Autowired
 	private UtilisateurRepository utilisateurRepository;
 
+	@Autowired
+	private PassRepository passRepository;
+
 	@BeforeEach
 	void creerAbonne() {
 		utilisateurRepository.saveAndFlush(new Utilisateur("Test Paiement", EMAIL, null, "inutilise"));
@@ -76,11 +80,12 @@ class PaiementIntegrationTest {
 				.andExpect(jsonPath("$.pass.code").value("PASS_JOUR"))
 				.andExpect(jsonPath("$.statut").value("ACTIF"));
 
-		// Après paiement : la vidéo est servie
+		// Après paiement : la vidéo est servie, plafonnée à la qualité du pass (réglable depuis le back-office)
+		String plafond = passRepository.findByCodeAndActifTrue("PASS_JOUR").orElseThrow().getQualiteMax().name();
 		mockMvc.perform(post("/ws/lecture/lagos-express").param("qualite", "HD_1080P"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.urlHls").value(org.hamcrest.Matchers.endsWith(".m3u8")))
-				.andExpect(jsonPath("$.qualite").value("HD_1080P"));
+				.andExpect(jsonPath("$.qualite").value(plafond));
 	}
 
 	@Test

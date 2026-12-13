@@ -97,6 +97,12 @@ public class Film extends AbstractEntity {
 	@BatchSize(size = 50)
 	private List<SousTitre> sousTitres = new ArrayList<>();
 
+	/** Saisons d'une série (vide pour un film). */
+	@OneToMany(mappedBy = "film", cascade = CascadeType.ALL, orphanRemoval = true)
+	@BatchSize(size = 50)
+	@OrderBy("numero ASC")
+	private List<Saison> saisons = new ArrayList<>();
+
 	protected Film() {
 	}
 
@@ -117,8 +123,13 @@ public class Film extends AbstractEntity {
 	 * Met à jour les informations éditoriales. Le slug ne change pas, pour ne pas casser les liens partagés.
 	 */
 	public void modifier(InformationsFilm i) {
+		TypeContenu nouveauType = i.type() == null ? TypeContenu.FILM : i.type();
+		if (nouveauType != TypeContenu.SERIE && !saisons.isEmpty()) {
+			// Les épisodes seraient perdus de vue : il faut d'abord supprimer les saisons.
+			throw FilmException.serieAvecSaisons();
+		}
 		this.titre = i.titre().trim();
-		this.type = i.type() == null ? TypeContenu.FILM : i.type();
+		this.type = nouveauType;
 		this.synopsisCourt = vide(i.synopsisCourt());
 		this.synopsis = vide(i.synopsis());
 		this.annee = i.annee();
@@ -163,7 +174,11 @@ public class Film extends AbstractEntity {
 		if (synopsis == null) {
 			manquants.add("le synopsis");
 		}
-		if (videos.isEmpty()) {
+		if (estSerie()) {
+			if (saisons.stream().noneMatch(Saison::aUnEpisodeLisible)) {
+				manquants.add("au moins un épisode avec une vidéo");
+			}
+		} else if (videos.isEmpty()) {
 			manquants.add("au moins une vidéo");
 		}
 		return manquants;
@@ -171,6 +186,40 @@ public class Film extends AbstractEntity {
 
 	public boolean estPublie() {
 		return statut == StatutFilm.PUBLIE;
+	}
+
+	public boolean estSerie() {
+		return type == TypeContenu.SERIE;
+	}
+
+	// ------------------------------------------------------------------ saisons (séries)
+
+	/**
+	 * Ajoute une saison à la fin de la série (numéro suivant).
+	 *
+	 * @throws FilmException si le contenu n'est pas une série
+	 */
+	public Saison ajouterSaison(InformationsSaison informations) {
+		if (!estSerie()) {
+			throw FilmException.pasUneSerie();
+		}
+		Saison saison = new Saison(this, saisons.size() + 1, informations);
+		saisons.add(saison);
+		return saison;
+	}
+
+	/** Supprime la saison (avec ses épisodes) et renumérote les suivantes. */
+	public void retirerSaison(Saison saison) {
+		if (saisons.remove(saison)) {
+			for (int i = 0; i < saisons.size(); i++) {
+				saisons.get(i).changerNumero(i + 1);
+			}
+		}
+	}
+
+	/** Nombre total d'épisodes, toutes saisons confondues. */
+	public int nombreEpisodes() {
+		return saisons.stream().mapToInt(s -> s.getEpisodes().size()).sum();
 	}
 
 	// ------------------------------------------------------------------ images
@@ -231,54 +280,36 @@ public class Film extends AbstractEntity {
 	 * Remplace les renditions vidéo (une par qualité ; la dernière ligne d'une même qualité l'emporte).
 	 */
 	public void remplacerVideos(Map<Qualite, VideoSaisie> parQualite) {
-		Map<Qualite, FichierVideo> existantes = indexer(videos, FichierVideo::getQualite);
-		videos.removeIf(v -> !parQualite.containsKey(v.getQualite()));
-		parQualite.forEach((qualite, saisie) -> {
-			FichierVideo video = existantes.get(qualite);
-			if (video == null) {
-				videos.add(new FichierVideo(this, qualite, saisie.cheminHls().trim(), saisie.tailleOctets()));
-			} else {
-				video.modifier(saisie.cheminHls().trim(), saisie.tailleOctets());
-			}
-		});
+		Medias.remplacerVideos(videos, parQualite, this::nouvelleVideo);
 	}
 
 	/**
 	 * Définit (ou remplace) la vidéo d'une seule qualité, sans toucher aux autres.
 	 */
 	public void definirVideo(Qualite qualite, String chemin, Long tailleOctets) {
-		Map<Qualite, VideoSaisie> parQualite = new LinkedHashMap<>();
-		videos.forEach(v -> parQualite.put(v.getQualite(), new VideoSaisie(v.getCheminHls(), v.getTailleOctets())));
-		parQualite.put(qualite, new VideoSaisie(chemin, tailleOctets));
-		remplacerVideos(parQualite);
+		Medias.definirVideo(videos, qualite, new VideoSaisie(chemin, tailleOctets), this::nouvelleVideo);
+	}
+
+	private FichierVideo nouvelleVideo(Qualite qualite, VideoSaisie saisie) {
+		return FichierVideo.pourFilm(this, qualite, saisie.cheminHls(), saisie.tailleOctets());
 	}
 
 	/**
 	 * Remplace les sous-titres (un par langue, langue en minuscules).
 	 */
 	public void remplacerSousTitres(List<SousTitreSaisi> saisis) {
-		Map<String, SousTitre> existants = indexer(sousTitres, SousTitre::getLangue);
-		Map<String, SousTitreSaisi> parLangue = new LinkedHashMap<>();
-		saisis.forEach(s -> parLangue.put(s.langue().trim().toLowerCase(), s));
-		sousTitres.removeIf(s -> !parLangue.containsKey(s.getLangue()));
-		parLangue.forEach((langue, saisi) -> {
-			SousTitre st = existants.get(langue);
-			if (st == null) {
-				sousTitres.add(new SousTitre(this, langue, saisi.libelle().trim(), saisi.fichierVttUrl().trim()));
-			} else {
-				st.modifier(saisi.libelle().trim(), saisi.fichierVttUrl().trim());
-			}
-		});
+		Medias.remplacerSousTitres(sousTitres, saisis, this::nouveauSousTitre);
 	}
 
 	/**
 	 * Définit (ou remplace) la piste de sous-titres d'une langue, sans toucher aux autres.
 	 */
 	public void definirSousTitre(String langue, String libelle, String fichierVttUrl) {
-		List<SousTitreSaisi> saisis = new ArrayList<>();
-		sousTitres.forEach(s -> saisis.add(new SousTitreSaisi(s.getLangue(), s.getLibelle(), s.getFichierVttUrl())));
-		saisis.add(new SousTitreSaisi(langue, libelle, fichierVttUrl));
-		remplacerSousTitres(saisis);
+		Medias.definirSousTitre(sousTitres, new SousTitreSaisi(langue, libelle, fichierVttUrl), this::nouveauSousTitre);
+	}
+
+	private SousTitre nouveauSousTitre(SousTitreSaisi saisi) {
+		return SousTitre.pourFilm(this, saisi.langue(), saisi.libelle(), saisi.fichierVttUrl());
 	}
 
 	/** Chemin HLS (relatif à video.cdn.base_url ou URL complète) et taille d'une rendition. */
@@ -290,9 +321,7 @@ public class Film extends AbstractEntity {
 	}
 
 	private static <K, V> Map<K, V> indexer(Collection<V> valeurs, Function<V, K> cle) {
-		Map<K, V> index = new LinkedHashMap<>();
-		valeurs.forEach(v -> index.put(cle.apply(v), v));
-		return index;
+		return Medias.indexer(valeurs, cle);
 	}
 
 	private static String vide(String valeur) {
@@ -386,5 +415,9 @@ public class Film extends AbstractEntity {
 
 	public List<SousTitre> getSousTitres() {
 		return Collections.unmodifiableList(sousTitres);
+	}
+
+	public List<Saison> getSaisons() {
+		return Collections.unmodifiableList(saisons);
 	}
 }

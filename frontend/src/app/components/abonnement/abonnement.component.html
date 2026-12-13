@@ -37,7 +37,7 @@
 								}
 							} @else {
 								@for (pass of passList(); track pass.code) {
-									<button type="button" class="option pass" [class.selectionnee]="passChoisi()?.code === pass.code" [attr.aria-pressed]="passChoisi()?.code === pass.code" (click)="codePass.set(pass.code)">
+									<button appFlux type="button" class="option pass" [class.selectionnee]="passChoisi()?.code === pass.code" [attr.aria-pressed]="passChoisi()?.code === pass.code" (click)="codePass.set(pass.code)">
 										<span class="option-coche"><app-icone nom="check" [taille]="13" [epaisseur]="2.6" /></span>
 										@if (pass.etiquette) {
 											<span class="badge" [class.badge-plein]="pass.etiquette === 'Le plus choisi'">{{ pass.etiquette }}</span>
@@ -61,7 +61,7 @@
 						<h2 class="titre-section"><span class="numero">2</span>Moyen de paiement</h2>
 						<div class="grille-moyens">
 							@for (m of moyens; track m.code) {
-								<button type="button" class="option moyen" [class.selectionnee]="moyen() === m.code" [attr.aria-pressed]="moyen() === m.code" (click)="moyen.set(m.code)">
+								<button appFlux type="button" class="option moyen" [class.selectionnee]="moyen() === m.code" [attr.aria-pressed]="moyen() === m.code" (click)="moyen.set(m.code)">
 									<span class="moyen-icone" [style.--couleur]="m.couleur"><app-icone [nom]="m.mobileMoney ? 'telephone' : 'carte'" [taille]="20" /></span>
 									<span class="moyen-nom">{{ m.libelle }}</span>
 									<span class="option-coche"><app-icone nom="check" [taille]="13" [epaisseur]="2.6" /></span>
@@ -136,7 +136,7 @@
 		}
 		@case ('confirme') {
 			<section class="carte-surface ecran-statut apparition">
-				<span class="pastille-icone grande succes"><app-icone nom="succes" [taille]="32" /></span>
+				<span appFlux="flottement" class="pastille-icone grande succes"><app-icone nom="succes" [taille]="32" /></span>
 				<h2>Paiement confirmé, bon film !</h2>
 				@if (abonnement(); as a) {
 					<p class="texte-secondaire">Votre {{ a.pass.nom }} est actif jusqu'au {{ a.dateFin | date: 'd MMMM y, HH:mm' }}.</p>
@@ -150,7 +150,7 @@
 		}
 		@case ('echec') {
 			<section class="carte-surface ecran-statut apparition">
-				<span class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="30" /></span>
+				<span appFlux="flottement" class="pastille-icone grande danger"><app-icone nom="alerte" [taille]="30" /></span>
 				<h2>Le paiement n'a pas abouti</h2>
 				<p class="texte-secondaire">{{ erreur() ?? 'Le paiement a été refusé ou a expiré. Aucun montant n’a été débité.' }}</p>
 				<button type="button" class="btn btn-principal" (click)="recommencer()"><app-icone nom="recharger" [taille]="18" />Réessayer</button>

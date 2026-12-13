@@ -11,4 +11,11 @@ public interface PassRepository extends JpaRepository<Pass, Long> {
 	List<Pass> findByActifTrueOrderByDureeHeuresAsc();
 
 	Optional<Pass> findByCodeAndActifTrue(String code);
+
+	/** Back-office : les pass en vente d'abord, puis du plus court au plus long. */
+	List<Pass> findAllByOrderByActifDescDureeHeuresAscIdAsc();
+
+	boolean existsByCode(String code);
+
+	long countByActifTrue();
 }

@@ -37,6 +37,12 @@
             "styles": [
               "src/styles/styles.scss"
             ],
+            "scripts": [
+              "node_modules/gsap/dist/gsap.min.js",
+              "node_modules/gsap/dist/DrawSVGPlugin.min.js",
+              "src/preloader-scenes.js",
+              "src/preloader-gsap.js"
+            ],
             "stylePreprocessorOptions": {
               "includePaths": [
                 "src"
@@ -48,7 +54,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "540kB",
                   "maximumError": "1MB"
                 },
                 {
